@@ -50,6 +50,15 @@ export const emailSubmissionSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
 });
 
+// Payment Schemas
+export const createCheckoutSessionSchema = z.object({
+  validationResult: validationResultSchema,
+});
+
+export const verifyPaymentSchema = z.object({
+  sessionId: z.string().min(1, "Session ID is required"),
+});
+
 // Types
 export type ACSEndpoint = z.infer<typeof acsEndpointSchema>;
 export type CertificateInfo = z.infer<typeof certificateInfoSchema>;
@@ -58,3 +67,5 @@ export type Finding = z.infer<typeof findingSchema>;
 export type ValidationResult = z.infer<typeof validationResultSchema>;
 export type ValidateRequest = z.infer<typeof validateRequestSchema>;
 export type EmailSubmission = z.infer<typeof emailSubmissionSchema>;
+export type CreateCheckoutSession = z.infer<typeof createCheckoutSessionSchema>;
+export type VerifyPayment = z.infer<typeof verifyPaymentSchema>;
