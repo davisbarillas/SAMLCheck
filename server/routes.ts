@@ -65,9 +65,13 @@ const authenticateApiKey = async (req: Request, res: Response, next: NextFunctio
   try {
     // Hash the API key to compare with stored hash
     const hashedKey = hashApiKey(apiKey);
+    console.log('[API Auth] Looking up hashed key:', hashedKey.substring(0, 16) + '...');
     const keyRecord = await storage.getApiKeyByKey(hashedKey);
 
+    console.log('[API Auth] Key record found:', keyRecord ? `ID: ${keyRecord.id}, Revoked: ${keyRecord.revokedAt}` : 'null');
+
     if (!keyRecord) {
+      console.log('[API Auth] Rejecting - key not found or revoked');
       return res.status(401).json({ 
         error: "Invalid API key",
         message: "The provided API key is invalid or has been revoked" 
@@ -81,6 +85,7 @@ const authenticateApiKey = async (req: Request, res: Response, next: NextFunctio
     (req as any).apiKeyUserId = keyRecord.userId;
     (req as any).authenticatedViaApiKey = true;
 
+    console.log('[API Auth] Authenticated user:', keyRecord.userId);
     next();
   } catch (error) {
     console.error("API key authentication error:", error);
@@ -198,7 +203,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // POST /api/validate - Validate SAML metadata (web form and API)
   // SECURITY: Processes XML in memory only, never logs or stores raw XML
-  app.post("/api/validate", validateLimiter, upload.single("file"), async (req, res) => {
+  // Supports both session auth (web) and API key auth (X-API-Key header)
+  app.post("/api/validate", authenticateApiKey, validateLimiter, upload.single("file"), async (req, res) => {
     try {
       let xmlContent: string;
 

@@ -56,20 +56,32 @@ export default function Dashboard() {
   // Create API key mutation
   const createKeyMutation = useMutation({
     mutationFn: async (name: string) => {
-      return apiRequest<NewKeyResponse>("POST", "/api/keys", { name });
+      const res = await apiRequest("POST", "/api/keys", { name });
+      return res.json() as Promise<NewKeyResponse>;
     },
     onSuccess: (data) => {
-      setNewlyCreatedKey(data.key);
-      setShowKeyDialog(true);
+      console.log('[Dashboard] API key created:', data.id, 'key length:', data.key?.length);
+      if (!data.key) {
+        console.error('[Dashboard] API response missing key field:', data);
+        toast({
+          title: "Error",
+          description: "Server did not return API key. Please try again.",
+          variant: "destructive",
+        });
+        return;
+      }
       setIsCreateDialogOpen(false);
       setNewKeyName("");
+      setNewlyCreatedKey(data.key);
+      setShowKeyDialog(true);
       queryClient.invalidateQueries({ queryKey: ["/api/keys"] });
       toast({
         title: "API Key Created",
         description: "Your new API key has been generated. Save it now!",
       });
     },
-    onError: () => {
+    onError: (error) => {
+      console.error('[Dashboard] Failed to create API key:', error);
       toast({
         title: "Error",
         description: "Failed to create API key. Please try again.",
@@ -81,7 +93,8 @@ export default function Dashboard() {
   // Delete API key mutation
   const deleteKeyMutation = useMutation({
     mutationFn: async (keyId: string) => {
-      return apiRequest("DELETE", `/api/keys/${keyId}`);
+      const res = await apiRequest("DELETE", `/api/keys/${keyId}`);
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/keys"] });
@@ -307,23 +320,25 @@ export default function Dashboard() {
               For security reasons, this is the only time you'll be able to see this key.
             </AlertDescription>
           </Alert>
-          {newlyCreatedKey && (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <code className="flex-1 p-3 bg-muted rounded-md text-sm font-mono break-all">
-                  {newlyCreatedKey}
-                </code>
-                <Button
-                  size="icon"
-                  variant="outline"
-                  onClick={() => copyToClipboard(newlyCreatedKey)}
-                  data-testid="button-copy-key"
-                >
-                  <Copy className="h-4 w-4" />
-                </Button>
-              </div>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <code 
+                className="flex-1 p-3 bg-muted rounded-md text-sm font-mono break-all"
+                data-testid="text-api-key-display"
+              >
+                {newlyCreatedKey || "Loading key..."}
+              </code>
+              <Button
+                size="icon"
+                variant="outline"
+                onClick={() => newlyCreatedKey && copyToClipboard(newlyCreatedKey)}
+                disabled={!newlyCreatedKey}
+                data-testid="button-copy-key"
+              >
+                <Copy className="h-4 w-4" />
+              </Button>
             </div>
-          )}
+          </div>
           <DialogFooter>
             <Button
               onClick={() => {

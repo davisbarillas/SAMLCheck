@@ -7,7 +7,7 @@ import {
   type InsertApiKey,
 } from "@shared/schema";
 import { db } from "./db.js";
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import crypto from "crypto";
 
 // Interface for storage operations
@@ -84,14 +84,20 @@ export class DatabaseStorage implements IStorage {
 
   async deleteApiKey(id: string, userId: string): Promise<boolean> {
     // Soft delete by setting revokedAt timestamp
+    const revokedAt = new Date();
+    console.log(`[Storage] Revoking API key ${id} for user ${userId} at ${revokedAt.toISOString()}`);
     const result = await db
       .update(apiKeys)
-      .set({ revokedAt: new Date() })
+      .set({ revokedAt })
       .where(and(
         eq(apiKeys.id, id),
         eq(apiKeys.userId, userId)
       ))
       .returning();
+    console.log(`[Storage] Revoke result: ${result.length > 0 ? 'Success' : 'Not found'}`);
+    if (result.length > 0) {
+      console.log(`[Storage] Revoked key hash (first 16 chars): ${result[0].key.substring(0, 16)}...`);
+    }
     return result.length > 0;
   }
 
@@ -100,7 +106,7 @@ export class DatabaseStorage implements IStorage {
       .update(apiKeys)
       .set({
         lastUsedAt: new Date(),
-        requestCount: db.$count(apiKeys.requestCount) + 1,
+        requestCount: sql`${apiKeys.requestCount} + 1`,
       })
       .where(eq(apiKeys.id, id));
   }
