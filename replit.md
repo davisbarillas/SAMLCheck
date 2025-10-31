@@ -24,7 +24,7 @@
 The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI components styled with Tailwind CSS for an enterprise SaaS aesthetic. The design prioritizes a professional, clean, and security-focused user experience with color-coded verdicts and monospace fonts for technical data.
 
 ### Technical Implementations
-- **Frontend:** React 18, TypeScript, Tailwind CSS, Shadcn UI, React Query (TanStack Query v5), Wouter. Key pages include `/` for upload and `/results` for validation display.
+- **Frontend:** React 18, TypeScript, Tailwind CSS, Shadcn UI, React Query (TanStack Query v5), Wouter. Key pages include `/` for upload, `/results` for validation display, and `/dashboard` for API key management with real-time usage tracking.
 - **Backend:** Express.js handles API requests. It utilizes `fast-xml-parser` for secure XML parsing, `node-forge` for certificate validation, `Multer` for in-memory file uploads, `pdfkit` for in-memory PDF generation, `Resend` for transactional emails, and `Stripe Checkout` for one-time payments.
 - **Shared:** TypeScript schemas and types, and Zod validation schemas are shared between frontend and backend.
 
@@ -91,12 +91,24 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **Rate Limiting Architecture:**
   - **Anonymous Users:** 10 requests/hour per IP (via anonymousValidateLimiter)
   - **Valid API Keys:** Tier-based limits (free: 5/min, pro: 20/min, team: 100/min)
-  - **Invalid API Keys:** IP-based rate limiting (`invalid-${req.ip}`) to prevent key rotation attacks
+  - **Invalid API Keys:** IPv6-safe IP-based rate limiting using `ipKeyGenerator()` to prevent key rotation attacks
 - **Middleware Order:** csrfProtection → anonymousValidateLimiter → tierBasedRateLimiter → optionalAuth
   - Rate limiting occurs BEFORE authentication to throttle invalid keys
-- **Key Rotation Prevention:** Invalid/unknown keys share IP-based bucket to prevent DoS via key rotation
+- **Key Rotation Prevention:** Invalid/unknown keys share IP-based bucket (using express-rate-limit's ipKeyGenerator) to prevent DoS via key rotation
 - **Usage Stats:** All API responses include tier, used_this_month, limit, remaining fields
+- **IPv6 Safety:** All rate limiters use `ipKeyGenerator(req.ip)` helper from express-rate-limit library for IPv6 address normalization
 - **Future Extension:** When Stripe integration goes live, extend getApiKeyTier() to source plan data dynamically
+
+#### Dashboard Usage Tracking UI (October 2025)
+- **Real-Time Usage Display:** Dashboard at `/dashboard` shows live quota consumption for each API key
+- **Visual Components:**
+  - **Tier Badges:** Color-coded badges (FREE/PRO/TEAM) indicate current plan level
+  - **Monthly Usage:** Displays current usage vs. limit (e.g., "3 / 50 requests")
+  - **Progress Bars:** Visual quota consumption with color-coded warnings (green → yellow at 80% → red when exceeded)
+  - **Rate Limits:** Shows requests-per-minute allowance for each tier (5/20/100 req/min)
+- **Usage Updates:** Dashboard refreshes to show updated quota after API calls
+- **Backend Integration:** GET /api/keys endpoint enriched with tier, usage stats (used/limit/remaining), and rate limit data
+- **Storage Layer:** New `getMonthlyUsageByHash()` method queries usage by hashed API key for secure tracking
 
 ## External Dependencies
 
