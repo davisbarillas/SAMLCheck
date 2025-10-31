@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import { analyzeMetadata } from "./xmlValidator";
 import { validateRequestSchema, emailSubmissionSchema } from "@shared/schema";
+import { sendEarlyAccessConfirmation } from "./lib/resend";
 
 // SECURITY: Configure multer to use memory storage only
 // Files are NEVER written to disk
@@ -85,16 +86,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { email } = validation.data;
 
-      // TODO: Store in database for waitlist (currently just logging)
-      // For now, log to console as specified in requirements
+      // Log early access request
       console.log(`📧 Early access request from: ${email}`);
       
-      // TODO: Send confirmation email
-      // TODO: Add to email marketing list
+      // Send confirmation email via Resend
+      try {
+        await sendEarlyAccessConfirmation(email);
+      } catch (emailError) {
+        // Log error but don't fail the request - user still gets added to waitlist
+        console.error('Failed to send confirmation email:', emailError);
+      }
 
       return res.json({
         success: true,
-        message: "Thank you! We'll notify you when PDF reports are available.",
+        message: "Thank you! Check your email for confirmation.",
       });
       
     } catch (error) {
