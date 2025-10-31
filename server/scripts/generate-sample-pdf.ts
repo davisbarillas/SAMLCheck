@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { validateXML } from '../xmlValidator';
-import { generatePDF } from '../lib/pdfGenerator';
+import { analyzeMetadata } from '../xmlValidator';
+import { generateValidationReportPDF } from '../lib/pdfGenerator';
 
 /**
  * Sample SAML metadata with realistic certificates and multiple scenarios
@@ -53,7 +53,7 @@ async function generateSamplePDF() {
   console.log('🔍 Validating sample SAML metadata...');
   
   // Run the actual validator
-  const result = validateXML(sampleMetadata);
+  const result = analyzeMetadata(sampleMetadata);
   
   if (!result.reportPayload) {
     console.error('❌ Failed to generate report payload');
@@ -72,7 +72,7 @@ async function generateSamplePDF() {
   
   // Generate the PDF
   console.log('\n📄 Generating audit report PDF...');
-  const pdfBuffer = generatePDF(result.reportPayload);
+  const pdfBuffer = await generateValidationReportPDF(result);
   
   // Save to project root
   const outputPath = path.join(process.cwd(), 'sample-audit-report.pdf');
