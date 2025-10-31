@@ -11,9 +11,16 @@ app.set('trust proxy', 1);
 // SECURITY: Force HTTPS in production (allows HTTP in development for local testing)
 if (process.env.NODE_ENV === "production") {
   app.use((req, res, next) => {
-    // Only redirect if request is not already secure and host is known
-    if (!req.secure && req.get('host')) {
-      return res.redirect(301, `https://${req.get('host')}${req.url}`);
+    if (!req.secure) {
+      const host = req.get('host');
+      // SECURITY: Whitelist of allowed hosts to prevent open redirect attacks
+      const allowedHosts = ['samlcheck.com', 'www.samlcheck.com'];
+      
+      if (host && allowedHosts.includes(host)) {
+        return res.redirect(301, `https://${host}${req.url}`);
+      }
+      // If host is not in allowlist, reject the request
+      return res.status(400).send('Invalid host header');
     }
     next();
   });
