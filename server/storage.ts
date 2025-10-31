@@ -2,12 +2,15 @@ import {
   users,
   apiKeys,
   apiKeyUsage,
+  subscriptions,
   type User,
   type UpsertUser,
   type ApiKey,
   type InsertApiKey,
   type ApiKeyUsage,
   type InsertApiKeyUsage,
+  type Subscription,
+  type InsertSubscription,
 } from "@shared/schema";
 import { db } from "./db.js";
 import { eq, and, isNull, sql } from "drizzle-orm";
@@ -30,6 +33,11 @@ export interface IStorage {
   getMonthlyUsage(apiKey: string, yearMonth: string): Promise<number>;
   getMonthlyUsageByHash(hashedKey: string, yearMonth: string): Promise<number>;
   incrementMonthlyUsage(apiKey: string, yearMonth: string): Promise<number>;
+  
+  // Subscription operations
+  getSubscriptionByUserId(userId: string): Promise<Subscription | undefined>;
+  upsertSubscription(subscription: InsertSubscription): Promise<Subscription>;
+  updateSubscription(userId: string, updates: Partial<InsertSubscription>): Promise<Subscription | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -180,6 +188,43 @@ export class DatabaseStorage implements IStorage {
       
       return newRecord.usageCount;
     }
+  }
+
+  // ============ SUBSCRIPTION OPERATIONS ============
+
+  async getSubscriptionByUserId(userId: string): Promise<Subscription | undefined> {
+    const [subscription] = await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.userId, userId));
+    return subscription;
+  }
+
+  async upsertSubscription(subscriptionData: InsertSubscription): Promise<Subscription> {
+    const [subscription] = await db
+      .insert(subscriptions)
+      .values(subscriptionData)
+      .onConflictDoUpdate({
+        target: subscriptions.userId,
+        set: {
+          ...subscriptionData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return subscription;
+  }
+
+  async updateSubscription(userId: string, updates: Partial<InsertSubscription>): Promise<Subscription | undefined> {
+    const [subscription] = await db
+      .update(subscriptions)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(subscriptions.userId, userId))
+      .returning();
+    return subscription;
   }
 }
 

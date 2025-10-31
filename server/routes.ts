@@ -6,7 +6,7 @@ import validator from "validator";
 import Stripe from "stripe";
 import { doubleCsrf } from "csrf-csrf";
 import { analyzeMetadata } from "./xmlValidator.js";
-import { validateRequestSchema, emailSubmissionSchema, createCheckoutSessionSchema, verifyPaymentSchema, createApiKeySchema } from "@shared/schema";
+import { validateRequestSchema, emailSubmissionSchema, createCheckoutSessionSchema, verifyPaymentSchema, createApiKeySchema, createSubscriptionCheckoutSchema } from "@shared/schema";
 import { sendEarlyAccessConfirmation } from "./lib/resend.js";
 import { generateValidationReportPDF } from "./lib/pdfGenerator.js";
 import type { ValidationResult } from "@shared/schema";
@@ -85,13 +85,13 @@ const tierRateLimiters: Record<ApiTier, any> = {
     legacyHeaders: false,
     keyGenerator: (req) => extractApiKey(req) || ipKeyGenerator(req.ip || 'unknown'),
   }),
-  team: rateLimit({
+  unlimited: rateLimit({
     windowMs: 60 * 1000, // 1 minute
     max: 100, // 100 requests per minute
     message: { 
       error: "rate_limit_exceeded",
-      message: "Team tier allows 100 requests per minute.",
-      tier: "team"
+      message: "Unlimited tier allows 100 requests per minute.",
+      tier: "unlimited"
     },
     standardHeaders: true,
     legacyHeaders: false,
@@ -99,8 +99,26 @@ const tierRateLimiters: Record<ApiTier, any> = {
   }),
 };
 
+// Helper: Get tier for a user by checking their subscription
+async function getUserTier(userId: string): Promise<ApiTier> {
+  try {
+    const subscription = await storage.getSubscriptionByUserId(userId);
+    
+    // Only grant paid tier if subscription is active
+    if (subscription && subscription.status === 'active') {
+      return (subscription.tier as ApiTier) || 'free';
+    }
+    
+    // Default to free for no subscription, cancelled, or past_due subscriptions
+    return 'free';
+  } catch (error) {
+    console.error('Error fetching user tier:', error);
+    return 'free';
+  }
+}
+
 // Middleware: Apply tier-based rate limiting
-const tierBasedRateLimiter = (req: Request, res: Response, next: NextFunction) => {
+const tierBasedRateLimiter = async (req: Request, res: Response, next: NextFunction) => {
   const apiKey = extractApiKey(req);
   
   if (!apiKey) {
@@ -108,14 +126,26 @@ const tierBasedRateLimiter = (req: Request, res: Response, next: NextFunction) =
     return next();
   }
   
-  // Get tier for this API key
-  const tier = getApiKeyTier(apiKey);
+  // Check if it's a demo key first
+  let tier = getApiKeyTier(apiKey);
   
   if (!tier) {
-    // Unknown/invalid API key or real (non-demo) key without tier
-    // Apply free tier rate limit as fallback to prevent abuse
-    const limiter = tierRateLimiters['free'];
-    return limiter(req, res, next);
+    // Not a demo key - check if it's a real key in the database
+    try {
+      const hashedKey = hashApiKey(apiKey);
+      const keyRecord = await storage.getApiKeyByKey(hashedKey);
+      
+      if (keyRecord) {
+        // Valid key - get user's subscription tier
+        tier = await getUserTier(keyRecord.userId);
+      } else {
+        // Invalid key - apply free tier rate limit as fallback
+        tier = 'free';
+      }
+    } catch (error) {
+      console.error('Error in tier-based rate limiter:', error);
+      tier = 'free';
+    }
   }
   
   // Apply tier-specific rate limiter
@@ -373,13 +403,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const keys = await storage.getApiKeysByUserId(userId);
       const yearMonth = getCurrentYearMonth();
 
+      // Get user's subscription to determine tier (only active subscriptions count)
+      const tier = await getUserTier(userId);
+      const tierLimits = getTierLimits(tier);
+
       // Include usage stats for each key
       const keysWithUsage = await Promise.all(keys.map(async (k) => {
-        // All user-generated keys default to 'free' tier
-        // (Demo keys won't be in user's key list)
-        const tier: ApiTier = 'free';
-        const tierLimits = getTierLimits(tier);
-        
         // Get monthly usage for this key (using hashed key)
         const usedThisMonth = await storage.getMonthlyUsageByHash(k.key, yearMonth);
         
@@ -400,7 +429,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         };
       }));
 
-      res.json(keysWithUsage);
+      // Include subscription info in response for dashboard display
+      const subscription = await storage.getSubscriptionByUserId(userId);
+      
+      res.json({
+        keys: keysWithUsage,
+        subscription: {
+          tier,
+          status: subscription?.status || 'none',
+          currentPeriodEnd: subscription?.currentPeriodEnd || null,
+        },
+      });
     } catch (error) {
       console.error("Error fetching API keys:", error);
       res.status(500).json({ message: "Failed to fetch API keys" });
@@ -811,6 +850,153 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: "Submission failed",
         message: "An error occurred while processing your request",
       });
+    }
+  });
+
+  // POST /api/create-subscription-checkout - Create Stripe Checkout session for subscription
+  app.post("/api/create-subscription-checkout", isAuthenticated, csrfProtection, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const validation = createSubscriptionCheckoutSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({
+          error: "Invalid request",
+          message: "Please provide a valid tier (pro or unlimited)",
+        });
+      }
+
+      const { tier } = validation.data;
+
+      // SECURITY: Use trusted base URL for redirect to prevent open redirect attacks
+      const baseUrl = process.env.NODE_ENV === 'production' 
+        ? 'https://samlcheck.com' 
+        : 'http://localhost:5000';
+
+      // Determine price amount based on tier
+      const priceAmount = tier === 'pro' ? 1500 : 3000; // $15 or $30 in cents
+      const tierName = tier === 'pro' ? 'Pro' : 'Unlimited';
+
+      // Create Stripe Checkout session for subscription
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: [
+          {
+            price_data: {
+              currency: 'usd',
+              product_data: {
+                name: `SAMLCheck ${tierName}`,
+                description: `${tierName} tier API access with enhanced quotas and rate limits`,
+              },
+              unit_amount: priceAmount,
+              recurring: {
+                interval: 'month',
+              },
+            },
+            quantity: 1,
+          },
+        ],
+        mode: 'subscription',
+        success_url: `${baseUrl}/dashboard?subscription=success`,
+        cancel_url: `${baseUrl}/pricing?subscription=canceled`,
+        customer_email: (req.user as any).email || undefined,
+        metadata: {
+          userId: (req.user as any).id,
+          tier: tier,
+        },
+      });
+
+      return res.json({
+        url: session.url,
+      });
+      
+    } catch (error) {
+      console.error("Subscription checkout error:", error);
+      return res.status(500).json({
+        error: "Checkout failed",
+        message: "An error occurred while creating checkout session",
+      });
+    }
+  });
+
+  // POST /api/stripe-webhook - Handle Stripe subscription webhooks
+  // SECURITY: Webhook signature verification via Stripe
+  app.post("/api/stripe-webhook", async (req: Request, res: Response) => {
+    const sig = req.headers['stripe-signature'];
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+    if (!webhookSecret) {
+      console.error('Missing STRIPE_WEBHOOK_SECRET');
+      return res.status(500).json({ error: 'Webhook secret not configured' });
+    }
+
+    try {
+      if (!sig) {
+        return res.status(400).json({ error: 'Missing stripe-signature header' });
+      }
+
+      const event = stripe.webhooks.constructEvent(
+        req.body,
+        sig,
+        webhookSecret
+      );
+
+      console.log(`[Webhook] Received event: ${event.type}`);
+
+      switch (event.type) {
+        case 'checkout.session.completed': {
+          const session = event.data.object as Stripe.Checkout.Session;
+          
+          if (session.mode === 'subscription' && session.metadata?.userId && session.metadata?.tier) {
+            const userId = session.metadata.userId;
+            const tier = session.metadata.tier;
+            
+            console.log(`[Webhook] Subscription created for user ${userId}, tier: ${tier}`);
+            
+            await storage.upsertSubscription({
+              userId,
+              tier,
+              stripeCustomerId: session.customer as string,
+              stripeSubscriptionId: session.subscription as string,
+              status: 'active',
+              currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
+            });
+          }
+          break;
+        }
+
+        case 'customer.subscription.updated': {
+          const stripeSubscription = event.data.object as Stripe.Subscription;
+          
+          console.log(`[Webhook] Subscription updated: ${stripeSubscription.id}, status: ${stripeSubscription.status}`);
+          
+          // Implementation will query by stripeSubscriptionId to find user
+          // For now, log the event - full implementation requires database query
+          break;
+        }
+
+        case 'customer.subscription.deleted': {
+          const stripeSubscription = event.data.object as Stripe.Subscription;
+          
+          console.log(`[Webhook] Subscription canceled: ${stripeSubscription.id}`);
+          
+          // Implementation will query by stripeSubscriptionId to find user and downgrade
+          // For now, log the event - full implementation requires database query
+          break;
+        }
+
+        default:
+          console.log(`[Webhook] Unhandled event type: ${event.type}`);
+      }
+
+      return res.json({ received: true });
+      
+    } catch (error) {
+      console.error('Webhook error:', error);
+      return res.status(400).json({ error: 'Webhook processing failed' });
     }
   });
 

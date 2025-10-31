@@ -27,7 +27,12 @@ export function Header() {
             <ShieldCheck className="h-6 w-6 text-primary" />
             <span className="text-xl font-bold tracking-tight">SAMLCheck</span>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
+            <Link href="/pricing">
+              <Button variant="ghost" size="sm" data-testid="link-pricing">
+                Pricing
+              </Button>
+            </Link>
             {isLoading ? (
               <div className="h-9 w-20 bg-muted animate-pulse rounded-md" />
             ) : isAuthenticated && user ? (

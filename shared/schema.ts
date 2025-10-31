@@ -195,3 +195,26 @@ export const createApiKeySchema = z.object({
 });
 
 export type CreateApiKey = z.infer<typeof createApiKeySchema>;
+
+// Subscriptions table for tier management
+export const subscriptions = pgTable("subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }).unique(),
+  tier: varchar("tier").notNull().default('free'), // 'free' | 'pro' | 'unlimited'
+  stripeCustomerId: varchar("stripe_customer_id"),
+  stripeSubscriptionId: varchar("stripe_subscription_id"),
+  status: varchar("status").notNull().default('active'), // 'active' | 'canceled' | 'past_due'
+  currentPeriodEnd: timestamp("current_period_end"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export type Subscription = typeof subscriptions.$inferSelect;
+export type InsertSubscription = typeof subscriptions.$inferInsert;
+
+// Subscription schemas
+export const createSubscriptionCheckoutSchema = z.object({
+  tier: z.enum(['pro', 'unlimited']),
+});
+
+export type CreateSubscriptionCheckout = z.infer<typeof createSubscriptionCheckoutSchema>;

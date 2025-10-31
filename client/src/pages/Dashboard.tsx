@@ -12,7 +12,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { Key, Copy, Trash2, Plus, AlertCircle, CheckCircle2, Zap } from "lucide-react";
+import { Key, Copy, Trash2, Plus, AlertCircle, CheckCircle2, Zap, CreditCard, ArrowUpRight } from "lucide-react";
+import { Link } from "wouter";
 import { format } from "date-fns";
 import {
   Dialog,
@@ -31,7 +32,7 @@ interface ApiKeyData {
   createdAt: string;
   lastUsedAt: string | null;
   requestCount: number;
-  tier: 'free' | 'pro' | 'team';
+  tier: 'free' | 'pro' | 'unlimited';
   usage: {
     used: number;
     limit: number;
@@ -56,11 +57,21 @@ export default function Dashboard() {
   const [newlyCreatedKey, setNewlyCreatedKey] = useState<string | null>(null);
   const [showKeyDialog, setShowKeyDialog] = useState(false);
 
-  // Fetch user's API keys
-  const { data: apiKeys, isLoading: keysLoading } = useQuery<ApiKeyData[]>({
+  // Fetch user's API keys and subscription
+  const { data: keysData, isLoading: keysLoading } = useQuery<{
+    keys: ApiKeyData[];
+    subscription: {
+      tier: 'free' | 'pro' | 'unlimited';
+      status: string;
+      currentPeriodEnd: string | null;
+    };
+  }>({
     queryKey: ["/api/keys"],
     enabled: !!user,
   });
+  
+  const apiKeys = keysData?.keys || [];
+  const subscription = keysData?.subscription;
 
   // Create API key mutation
   const createKeyMutation = useMutation({
@@ -159,6 +170,15 @@ export default function Dashboard() {
 
   const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase() || user.email?.[0]?.toUpperCase() || "U";
 
+  // Get current tier from subscription data (not from API keys)
+  const currentTier = subscription?.tier || 'free';
+  const tierConfig = {
+    free: { name: 'Free', quota: '50', rate: '5', price: '$0' },
+    pro: { name: 'Pro', quota: '1,000', rate: '20', price: '$15' },
+    unlimited: { name: 'Unlimited', quota: '10,000', rate: '100', price: '$30' },
+  };
+  const currentTierInfo = tierConfig[currentTier];
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
@@ -180,6 +200,48 @@ export default function Dashboard() {
                 </h2>
                 <p className="text-muted-foreground">{user.email}</p>
               </div>
+            </div>
+          </Card>
+
+          {/* Subscription Section */}
+          <Card className="p-6">
+            <div className="flex items-start justify-between gap-4 flex-wrap">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="h-5 w-5 text-muted-foreground" />
+                  <h3 className="text-lg font-semibold">Current Plan</h3>
+                </div>
+                <div className="flex items-center gap-3 mt-2">
+                  <Badge 
+                    variant={currentTier === 'unlimited' ? 'default' : currentTier === 'pro' ? 'secondary' : 'outline'}
+                    className="text-base px-3 py-1"
+                    data-testid="badge-current-tier"
+                  >
+                    {currentTierInfo.name}
+                  </Badge>
+                  <span className="text-2xl font-bold">{currentTierInfo.price}</span>
+                  {currentTier !== 'free' && <span className="text-muted-foreground">/month</span>}
+                </div>
+                <div className="mt-3 space-y-1 text-sm text-muted-foreground">
+                  <p>• {currentTierInfo.quota} validations/month</p>
+                  <p>• {currentTierInfo.rate} requests/minute</p>
+                </div>
+              </div>
+              {currentTier === 'free' && (
+                <Link href="/pricing">
+                  <Button data-testid="button-upgrade-plan">
+                    <ArrowUpRight className="mr-2 h-4 w-4" />
+                    Upgrade Plan
+                  </Button>
+                </Link>
+              )}
+              {currentTier !== 'free' && (
+                <Link href="/pricing">
+                  <Button variant="outline" data-testid="button-manage-plan">
+                    Manage Plan
+                  </Button>
+                </Link>
+              )}
             </div>
           </Card>
 
@@ -205,7 +267,7 @@ export default function Dashboard() {
               <Card className="p-6">
                 <p className="text-center text-muted-foreground">Loading keys...</p>
               </Card>
-            ) : apiKeys && apiKeys.length > 0 ? (
+            ) : apiKeys.length > 0 ? (
               <div className="space-y-3">
                 {apiKeys.map((key) => {
                   const usagePercent = (key.usage.used / key.usage.limit) * 100;
@@ -220,7 +282,7 @@ export default function Dashboard() {
                             <Key className="h-4 w-4 text-muted-foreground" />
                             <span className="font-medium">{key.name}</span>
                             <Badge 
-                              variant={key.tier === 'team' ? 'default' : key.tier === 'pro' ? 'secondary' : 'outline'}
+                              variant={key.tier === 'unlimited' ? 'default' : key.tier === 'pro' ? 'secondary' : 'outline'}
                               data-testid={`badge-tier-${key.id}`}
                             >
                               {key.tier.toUpperCase()}
