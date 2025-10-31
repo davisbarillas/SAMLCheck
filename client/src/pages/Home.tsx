@@ -83,24 +83,34 @@ export default function Home() {
         const formData = new FormData();
         formData.append("file", selectedFile);
 
-        try {
-          const response = await fetch("/api/validate", {
-            method: "POST",
-            body: formData,
-          });
-
-          if (!response.ok) {
-            const error = await response.json().catch(() => ({ message: "Validation failed" }));
-            throw new Error(error.message || "Validation failed");
-          }
-
-          return response.json() as Promise<ValidationResult>;
-        } catch (error) {
-          if (error instanceof Error) {
-            throw error;
-          }
-          throw new Error("An error occurred during file validation");
+        // SECURITY: Get CSRF token - REQUIRED for session-based requests
+        // If token fetch fails, abort the request (don't proceed without protection)
+        const tokenRes = await fetch("/api/csrf-token", { credentials: "include" });
+        if (!tokenRes.ok) {
+          throw new Error("Failed to fetch CSRF token. Please try again.");
         }
+        const tokenData = await tokenRes.json();
+        const csrfToken = tokenData.csrfToken;
+        
+        if (!csrfToken) {
+          throw new Error("Invalid CSRF token received. Please refresh and try again.");
+        }
+        
+        const response = await fetch("/api/validate", {
+          method: "POST",
+          headers: {
+            "X-CSRF-Token": csrfToken,
+          },
+          body: formData,
+          credentials: "include",
+        });
+
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({ message: "Validation failed" }));
+          throw new Error(error.message || "Validation failed");
+        }
+
+        return response.json() as Promise<ValidationResult>;
       }
       
       throw new Error("No content to validate");

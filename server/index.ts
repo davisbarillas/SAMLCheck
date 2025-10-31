@@ -1,5 +1,6 @@
 import express, { type Request, Response, NextFunction } from "express";
 import helmet from "helmet";
+import cookieParser from "cookie-parser";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
@@ -27,12 +28,19 @@ if (process.env.NODE_ENV === "production") {
 }
 
 // SECURITY: Add security headers with helmet
+// In production, use strict CSP without unsafe-inline
+// In development, allow unsafe-inline for Vite HMR
+const isDevelopment = process.env.NODE_ENV === "development";
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'"], // Allow inline scripts for React/Vite
-      styleSrc: ["'self'", "'unsafe-inline'"], // Allow inline styles for Tailwind
+      scriptSrc: isDevelopment 
+        ? ["'self'", "'unsafe-inline'"] // Dev: Allow inline scripts for Vite HMR
+        : ["'self'"], // Prod: No inline scripts (XSS protection)
+      styleSrc: isDevelopment
+        ? ["'self'", "'unsafe-inline'"] // Dev: Allow inline styles for Tailwind JIT
+        : ["'self'"], // Prod: No inline styles
       imgSrc: ["'self'", "data:", "https:"],
       connectSrc: ["'self'", "ws:", "wss:"], // Allow websocket for Vite HMR
       fontSrc: ["'self'", "data:"], // Only allow self-hosted fonts
@@ -65,12 +73,38 @@ declare module 'http' {
     rawBody: unknown
   }
 }
+// SECURITY: Cookie parser required for CSRF tokens
+app.use(cookieParser());
+
 app.use(express.json({
   verify: (req, _res, buf) => {
     req.rawBody = buf;
   }
 }));
 app.use(express.urlencoded({ extended: false }));
+
+// SECURITY: Sanitize sensitive fields before logging
+function sanitizeForLogging(obj: any): any {
+  if (!obj || typeof obj !== 'object') return obj;
+  
+  const sanitized = Array.isArray(obj) ? [...obj] : { ...obj };
+  const sensitiveFields = ['key', 'password', 'token', 'secret', 'apiKey', 'api_key'];
+  
+  for (const field of sensitiveFields) {
+    if (field in sanitized) {
+      sanitized[field] = '[REDACTED]';
+    }
+  }
+  
+  // Recursively sanitize nested objects
+  for (const key in sanitized) {
+    if (typeof sanitized[key] === 'object' && sanitized[key] !== null) {
+      sanitized[key] = sanitizeForLogging(sanitized[key]);
+    }
+  }
+  
+  return sanitized;
+}
 
 app.use((req, res, next) => {
   const start = Date.now();
@@ -88,7 +122,9 @@ app.use((req, res, next) => {
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+        // SECURITY: Sanitize sensitive data before logging
+        const sanitized = sanitizeForLogging(capturedJsonResponse);
+        logLine += ` :: ${JSON.stringify(sanitized)}`;
       }
 
       if (logLine.length > 80) {

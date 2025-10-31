@@ -4,6 +4,7 @@ import multer from "multer";
 import rateLimit from "express-rate-limit";
 import validator from "validator";
 import Stripe from "stripe";
+import { doubleCsrf } from "csrf-csrf";
 import { analyzeMetadata } from "./xmlValidator.js";
 import { validateRequestSchema, emailSubmissionSchema, createCheckoutSessionSchema, verifyPaymentSchema, createApiKeySchema } from "@shared/schema";
 import { sendEarlyAccessConfirmation } from "./lib/resend.js";
@@ -52,6 +53,37 @@ const earlyAccessLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+// SECURITY: Configure CSRF protection using double-submit cookie pattern
+const {
+  generateCsrfToken, // Used to create CSRF tokens
+  doubleCsrfProtection, // Middleware for validation
+} = doubleCsrf({
+  getSecret: () => process.env.SESSION_SECRET!, // Use session secret
+  getSessionIdentifier: (req: Request) => (req as any).session?.id || 'anonymous', // Session or fallback
+  cookieName: "csrf-token", // Cookie name (can't use __Host- prefix in dev without HTTPS)
+  cookieOptions: {
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+  },
+  size: 64, // Token size
+  ignoredMethods: ["GET", "HEAD", "OPTIONS"], // Safe methods don't need CSRF
+  getCsrfTokenFromRequest: (req: Request) => req.headers["x-csrf-token"] as string, // Get token from header
+});
+
+// Wrapper middleware: Skip CSRF for API key requests, enforce for session
+const csrfProtection = (req: Request, res: Response, next: NextFunction) => {
+  const apiKey = req.headers["x-api-key"] as string;
+  
+  // Skip CSRF check for API key requests (not vulnerable to CSRF)
+  if (apiKey) {
+    return next();
+  }
+  
+  // For session-based requests, enforce CSRF token validation
+  doubleCsrfProtection(req, res, next);
+};
 
 // Middleware: Require either session auth OR API key auth
 const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
@@ -103,6 +135,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup Replit Auth
   await setupAuth(app);
 
+  // ============ CSRF TOKEN ============
+  
+  // GET /api/csrf-token - Get CSRF token for frontend
+  // This endpoint is public but harmless - tokens are useless without session
+  app.get("/api/csrf-token", (req, res) => {
+    const token = generateCsrfToken(req, res);
+    res.json({ csrfToken: token });
+  });
+
   // ============ AUTH ROUTES ============
 
   // GET /api/auth/user - Get current authenticated user
@@ -123,7 +164,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // ============ API KEY MANAGEMENT ROUTES ============
 
   // POST /api/keys - Generate new API key (requires authentication)
-  app.post('/api/keys', isAuthenticated, async (req: any, res) => {
+  app.post('/api/keys', csrfProtection, isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       
@@ -184,7 +225,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // DELETE /api/keys/:id - Revoke an API key (requires authentication)
-  app.delete('/api/keys/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/keys/:id', csrfProtection, isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const keyId = req.params.id;
@@ -207,7 +248,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/validate - Validate SAML metadata (web form and API)
   // SECURITY: Processes XML in memory only, never logs or stores raw XML
   // Requires either session auth (logged in user) OR API key auth (X-API-Key header)
-  app.post("/api/validate", requireAuth, validateLimiter, upload.single("file"), async (req, res) => {
+  app.post("/api/validate", csrfProtection, requireAuth, validateLimiter, upload.single("file"), async (req, res) => {
     try {
       let xmlContent: string;
 
@@ -256,7 +297,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/download-report - Generate and download PDF audit report
   // SECURITY: PDF generated in-memory from stored validation result
   // PAYMENT: Requires valid Stripe payment session ID
-  app.post("/api/download-report", async (req, res) => {
+  app.post("/api/download-report", csrfProtection, async (req, res) => {
     try {
       const { validationResult, sessionId } = req.body;
 
@@ -373,7 +414,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // POST /api/create-checkout-session - Create Stripe Checkout session for PDF report payment
   // SECURITY: Validation result is passed in request, never stored on server
-  app.post("/api/create-checkout-session", async (req, res) => {
+  app.post("/api/create-checkout-session", csrfProtection, async (req, res) => {
     try {
       const validation = createCheckoutSessionSchema.safeParse(req.body);
       
@@ -480,7 +521,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // POST /api/early-access - Collect email for early access to Pro features
   // SECURITY: Rate limited, email validated, no permanent storage
-  app.post("/api/early-access", earlyAccessLimiter, async (req, res) => {
+  app.post("/api/early-access", csrfProtection, earlyAccessLimiter, async (req, res) => {
     try {
       const validation = emailSubmissionSchema.safeParse(req.body);
       

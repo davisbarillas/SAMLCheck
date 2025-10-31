@@ -36,6 +36,8 @@ export function getSession() {
       httpOnly: true,
       secure: true,
       maxAge: sessionTtl,
+      // SECURITY: Prevent CSRF attacks by ensuring cookies are only sent for same-site requests
+      sameSite: 'strict',
     },
   });
 }
