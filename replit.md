@@ -1,8 +1,8 @@
-# SSO Metadata Validator - Replit Project
+# SAMLCheck - Replit Project
 
 ## Overview
 
-A secure SAML metadata validation tool built with React, Express, and TypeScript. This application validates SAML 2.0 metadata XML files entirely in memory without storing sensitive data.
+**SAMLCheck** (samlcheck.com) is a secure SAML metadata validation tool built with React, Express, and TypeScript. This application validates SAML 2.0 metadata XML files entirely in memory without storing sensitive data.
 
 ## Purpose
 
@@ -29,6 +29,13 @@ Provide enterprise-grade SAML metadata validation with:
 - ✅ Email collection for early access
 
 ## Recent Changes
+
+### 2025-10-31 - Branding & Domain Launch
+- **Launched on samlcheck.com domain** - Application now live on custom domain
+- Rebranded from "SSO Metadata Validator" to "SAMLCheck"
+- Added comprehensive SEO meta tags with SAML-focused keywords
+- Implemented Open Graph and Twitter cards for social sharing
+- Updated all UI text to use SAMLCheck branding consistently
 
 ### 2025-10-31 - Bug Fixes & Testing
 - Fixed critical bug: apiRequest now properly calls .json() on Response
@@ -237,8 +244,11 @@ npm run check
 
 Early access requests and feedback: Collected via in-app form
 
+**Live URL:** https://samlcheck.com
+
 ---
 
-Last Updated: 2025-01-30
+Last Updated: 2025-10-31
 Project Type: Full-stack Web Application
 Primary Language: TypeScript
+Domain: samlcheck.com
