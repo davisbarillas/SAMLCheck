@@ -28,6 +28,7 @@ export interface IStorage {
   
   // Monthly usage tracking operations
   getMonthlyUsage(apiKey: string, yearMonth: string): Promise<number>;
+  getMonthlyUsageByHash(hashedKey: string, yearMonth: string): Promise<number>;
   incrementMonthlyUsage(apiKey: string, yearMonth: string): Promise<number>;
 }
 
@@ -123,12 +124,15 @@ export class DatabaseStorage implements IStorage {
   async getMonthlyUsage(apiKey: string, yearMonth: string): Promise<number> {
     // SECURITY: Hash the API key before lookup
     const keyHash = hashApiKey(apiKey);
-    
+    return this.getMonthlyUsageByHash(keyHash, yearMonth);
+  }
+
+  async getMonthlyUsageByHash(hashedKey: string, yearMonth: string): Promise<number> {
     const [record] = await db
       .select()
       .from(apiKeyUsage)
       .where(and(
-        eq(apiKeyUsage.apiKeyHash, keyHash),
+        eq(apiKeyUsage.apiKeyHash, hashedKey),
         eq(apiKeyUsage.yearMonth, yearMonth)
       ));
     

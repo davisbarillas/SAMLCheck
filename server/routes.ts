@@ -371,18 +371,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.claims.sub;
       const keys = await storage.getApiKeysByUserId(userId);
+      const yearMonth = getCurrentYearMonth();
 
-      // Don't return actual keys, just metadata
-      const sanitizedKeys = keys.map(k => ({
-        id: k.id,
-        name: k.name,
-        createdAt: k.createdAt,
-        lastUsedAt: k.lastUsedAt,
-        requestCount: k.requestCount,
-        keyPreview: "sk_live_••••••••", // Masked
+      // Include usage stats for each key
+      const keysWithUsage = await Promise.all(keys.map(async (k) => {
+        // All user-generated keys default to 'free' tier
+        // (Demo keys won't be in user's key list)
+        const tier: ApiTier = 'free';
+        const tierLimits = getTierLimits(tier);
+        
+        // Get monthly usage for this key (using hashed key)
+        const usedThisMonth = await storage.getMonthlyUsageByHash(k.key, yearMonth);
+        
+        return {
+          id: k.id,
+          name: k.name,
+          createdAt: k.createdAt,
+          lastUsedAt: k.lastUsedAt,
+          requestCount: k.requestCount,
+          keyPreview: "sk_live_••••••••", // Masked
+          tier,
+          usage: {
+            used: usedThisMonth,
+            limit: tierLimits.monthlyQuota,
+            remaining: tierLimits.monthlyQuota - usedThisMonth,
+          },
+          rateLimit: tierLimits.requestsPerMinute,
+        };
       }));
 
-      res.json(sanitizedKeys);
+      res.json(keysWithUsage);
     } catch (error) {
       console.error("Error fetching API keys:", error);
       res.status(500).json({ message: "Failed to fetch API keys" });
