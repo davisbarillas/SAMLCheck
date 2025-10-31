@@ -6,11 +6,13 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { Key, Copy, Trash2, Plus, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Key, Copy, Trash2, Plus, AlertCircle, CheckCircle2, Zap } from "lucide-react";
 import { format } from "date-fns";
 import {
   Dialog,
@@ -29,6 +31,13 @@ interface ApiKeyData {
   createdAt: string;
   lastUsedAt: string | null;
   requestCount: number;
+  tier: 'free' | 'pro' | 'team';
+  usage: {
+    used: number;
+    limit: number;
+    remaining: number;
+  };
+  rateLimit: number;
 }
 
 interface NewKeyResponse {
@@ -198,35 +207,82 @@ export default function Dashboard() {
               </Card>
             ) : apiKeys && apiKeys.length > 0 ? (
               <div className="space-y-3">
-                {apiKeys.map((key) => (
-                  <Card key={key.id} className="p-4" data-testid={`card-api-key-${key.id}`}>
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <Key className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-medium">{key.name}</span>
+                {apiKeys.map((key) => {
+                  const usagePercent = (key.usage.used / key.usage.limit) * 100;
+                  const isNearLimit = usagePercent >= 80;
+                  const isOverLimit = key.usage.remaining <= 0;
+                  
+                  return (
+                    <Card key={key.id} className="p-4" data-testid={`card-api-key-${key.id}`}>
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1 space-y-3">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <Key className="h-4 w-4 text-muted-foreground" />
+                            <span className="font-medium">{key.name}</span>
+                            <Badge 
+                              variant={key.tier === 'team' ? 'default' : key.tier === 'pro' ? 'secondary' : 'outline'}
+                              data-testid={`badge-tier-${key.id}`}
+                            >
+                              {key.tier.toUpperCase()}
+                            </Badge>
+                          </div>
+                          
+                          <p className="text-sm font-mono text-muted-foreground">{key.keyPreview}</p>
+                          
+                          {/* Monthly Usage Progress */}
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-muted-foreground">Monthly Usage</span>
+                              <span className={`font-medium ${isOverLimit ? 'text-destructive' : isNearLimit ? 'text-yellow-600 dark:text-yellow-500' : ''}`} data-testid={`text-usage-${key.id}`}>
+                                {key.usage.used} / {key.usage.limit}
+                              </span>
+                            </div>
+                            <Progress 
+                              value={Math.min(usagePercent, 100)}
+                              className={isOverLimit ? '[&>div]:bg-destructive' : isNearLimit ? '[&>div]:bg-yellow-500' : ''}
+                              data-testid={`progress-usage-${key.id}`}
+                            />
+                            {isOverLimit && (
+                              <p className="text-xs text-destructive" data-testid={`text-quota-exceeded-${key.id}`}>
+                                Monthly quota exceeded
+                              </p>
+                            )}
+                            {isNearLimit && !isOverLimit && (
+                              <p className="text-xs text-yellow-600 dark:text-yellow-500">
+                                Approaching monthly limit
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Rate Limit Info */}
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                            <Zap className="h-3 w-3" />
+                            <span data-testid={`text-rate-limit-${key.id}`}>
+                              {key.rateLimit} requests/minute
+                            </span>
+                          </div>
+                          
+                          <div className="flex gap-4 text-xs text-muted-foreground">
+                            <span>Created: {format(new Date(key.createdAt), "MMM d, yyyy")}</span>
+                            {key.lastUsedAt && (
+                              <span>Last used: {format(new Date(key.lastUsedAt), "MMM d, yyyy")}</span>
+                            )}
+                            <span>{key.requestCount} total requests</span>
+                          </div>
                         </div>
-                        <p className="text-sm font-mono text-muted-foreground">{key.keyPreview}</p>
-                        <div className="flex gap-4 text-xs text-muted-foreground">
-                          <span>Created: {format(new Date(key.createdAt), "MMM d, yyyy")}</span>
-                          {key.lastUsedAt && (
-                            <span>Last used: {format(new Date(key.lastUsedAt), "MMM d, yyyy")}</span>
-                          )}
-                          <span>{key.requestCount} requests</span>
-                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => deleteKeyMutation.mutate(key.id)}
+                          disabled={deleteKeyMutation.isPending}
+                          data-testid={`button-delete-key-${key.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => deleteKeyMutation.mutate(key.id)}
-                        disabled={deleteKeyMutation.isPending}
-                        data-testid={`button-delete-key-${key.id}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </Card>
-                ))}
+                    </Card>
+                  );
+                })}
               </div>
             ) : (
               <Card className="p-6">
