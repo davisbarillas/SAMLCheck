@@ -32,10 +32,10 @@ app.use(helmet({
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", "'unsafe-inline'"], // Allow inline scripts for React/Vite
-      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"], // Allow Google Fonts
+      styleSrc: ["'self'", "'unsafe-inline'"], // Allow inline styles for Tailwind
       imgSrc: ["'self'", "data:", "https:"],
       connectSrc: ["'self'", "ws:", "wss:"], // Allow websocket for Vite HMR
-      fontSrc: ["'self'", "data:", "https://fonts.gstatic.com"], // Allow Google Fonts CDN
+      fontSrc: ["'self'", "data:"], // Only allow self-hosted fonts
       objectSrc: ["'none'"],
       mediaSrc: ["'self'"],
       frameSrc: ["'none'"],
