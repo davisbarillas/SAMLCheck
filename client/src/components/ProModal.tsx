@@ -23,7 +23,7 @@ export function ProModal({ isOpen, onClose }: ProModalProps) {
     onSuccess: () => {
       toast({
         title: "Thank you!",
-        description: "We'll notify you when PDF reports are available.",
+        description: "We'll notify you when Pro features are available.",
       });
       setEmail("");
       onClose();
@@ -67,13 +67,13 @@ export function ProModal({ isOpen, onClose }: ProModalProps) {
             <Sparkles className="h-6 w-6 text-primary" />
           </div>
           <div>
-            <h2 className="text-2xl font-semibold">PDF Reports Coming Soon</h2>
+            <h2 className="text-2xl font-semibold">Pro Features Coming Soon</h2>
           </div>
         </div>
 
         <p className="text-base leading-relaxed text-muted-foreground mb-6">
-          Professional PDF reports for sharing with clients or compliance teams. 
-          Enter your email to get early access when this feature launches.
+          Bulk validation, CI integration, JSON export, and team workspace features.
+          Enter your email to get early access when these features launch.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -111,7 +111,7 @@ export function ProModal({ isOpen, onClose }: ProModalProps) {
         </form>
 
         <p className="text-xs text-muted-foreground mt-4 text-center">
-          We'll only use your email to notify you about PDF reports.
+          We'll only use your email to notify you about Pro features.
         </p>
       </div>
     </div>
