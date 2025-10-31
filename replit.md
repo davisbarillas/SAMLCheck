@@ -29,13 +29,15 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **Shared:** TypeScript schemas and types, and Zod validation schemas are shared between frontend and backend.
 
 ### Feature Specifications
-- Drag-and-drop file upload and XML paste input.
-- Secure XML parsing with XXE protection.
-- Entity ID extraction, ACS endpoint validation, certificate parsing, and expiration checking.
-- PASS/WARN/FAIL verdict system.
-- Stripe payment integration for PDF reports ($9.99).
-- PDF audit report downloads and email confirmations.
-- Comprehensive security hardening including Helmet middleware, HTTPS enforcement, rate limiting, and email validation.
+- **Anonymous Validation:** Anyone can validate SAML XML without creating an account
+- **API Access:** Programmatic validation via API keys for power users
+- Drag-and-drop file upload and XML paste input
+- Secure XML parsing with XXE protection
+- Entity ID extraction, ACS endpoint validation, certificate parsing, and expiration checking
+- PASS/WARN/FAIL verdict system
+- Stripe payment integration for PDF reports ($9.99)
+- PDF audit report downloads and email confirmations
+- Comprehensive security hardening including Helmet middleware, HTTPS enforcement, rate limiting, and email validation
 
 ### System Design Choices
 - **In-Memory Processing:** All file uploads and XML processing occur in memory, with no temporary files or persistent storage of sensitive data.
@@ -48,14 +50,19 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 ### Security Hardening (October 2025)
 #### CSRF Protection
 - **Library:** `csrf-csrf` v4.0.3 implementing double-submit cookie pattern per OWASP recommendations
-- **Token Endpoint:** GET /api/csrf-token provides tokens to authenticated sessions
-- **Token Header:** X-CSRF-Token required for all session-based POST/PUT/DELETE/PATCH requests
+- **Token Endpoint:** GET /api/csrf-token provides tokens for authenticated sessions
+- **Token Header:** X-CSRF-Token required for authenticated browser form submissions
 - **Cookie Configuration:** csrf-token cookie with SameSite=Strict, HttpOnly=true, Secure in production
 - **Entropy:** 64-byte tokens with SESSION_SECRET as signing key
-- **Exemptions:** API key requests bypass CSRF check (not vulnerable to CSRF)
-- **Enforcement:** Mandatory token validation - requests abort if token fetch fails or is invalid
-- **Protected Routes:** /api/keys, /api/validate, /api/download-report, /api/create-checkout-session, /api/early-access
-- **Frontend:** Automatic token caching and header injection via apiRequest() helper; file upload requires explicit token fetch with hard-fail
+- **Exemptions (CSRF skipped for):**
+  - Requests with X-API-Key header (API clients, not vulnerable to CSRF)
+  - Requests with Content-Type: application/json (JSON API requests, require custom headers)
+  - Anonymous requests with no session (no authenticated state to protect)
+- **Enforcement (CSRF required for):**
+  - Authenticated browser form submissions (multipart/form-data from logged-in users)
+- **Rationale:** CSRF attacks exploit browser behavior for form submissions. JSON requests require custom Content-Type headers that browsers won't send cross-origin without CORS, making them immune to CSRF. Anonymous users have no authenticated state to exploit.
+- **Protected Routes:** /api/keys (create/delete), /api/download-report, /api/create-checkout-session, /api/early-access
+- **Frontend:** Automatic token caching and header injection via apiRequest() helper for authenticated sessions
 
 #### Sensitive Data Sanitization
 - **Log Filtering:** All JSON responses sanitized before logging using recursive sanitizeForLogging() function

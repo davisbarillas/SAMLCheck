@@ -72,16 +72,28 @@ const {
   getCsrfTokenFromRequest: (req: Request) => req.headers["x-csrf-token"] as string, // Get token from header
 });
 
-// Wrapper middleware: Skip CSRF for API key requests, enforce for session
+// Wrapper middleware: Skip CSRF for API key and JSON requests, enforce for browser form submissions
 const csrfProtection = (req: Request, res: Response, next: NextFunction) => {
   const apiKey = req.headers["x-api-key"] as string;
+  const contentType = req.headers["content-type"] || "";
   
   // Skip CSRF check for API key requests (not vulnerable to CSRF)
   if (apiKey) {
     return next();
   }
   
-  // For session-based requests, enforce CSRF token validation
+  // Skip CSRF for JSON API requests (CSRF attacks can't send JSON via browser cross-origin)
+  // JSON requests require custom Content-Type header which browsers won't send without CORS
+  if (contentType.includes("application/json")) {
+    return next();
+  }
+  
+  // Skip CSRF for anonymous users with no session
+  if (!(req as any).user && !(req as any).session?.passport) {
+    return next();
+  }
+  
+  // For authenticated browser form submissions (multipart/form-data), enforce CSRF
   doubleCsrfProtection(req, res, next);
 };
 
@@ -129,6 +141,45 @@ const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
     error: "Authentication required",
     message: "Please log in or provide a valid API key (X-API-Key header)"
   });
+};
+
+// Middleware: Optional auth - validates API key if provided, but allows anonymous access
+const optionalAuth = async (req: Request, res: Response, next: NextFunction) => {
+  const apiKey = req.headers["x-api-key"] as string;
+
+  // If API key provided, it MUST be valid
+  if (apiKey) {
+    try {
+      const hashedKey = hashApiKey(apiKey);
+      const keyRecord = await storage.getApiKeyByKey(hashedKey);
+
+      if (!keyRecord) {
+        return res.status(401).json({ 
+          error: "Invalid API key",
+          message: "The provided API key is invalid or has been revoked" 
+        });
+      }
+
+      // Update usage stats
+      await storage.updateApiKeyUsage(keyRecord.id);
+
+      // Attach user ID to request for downstream use
+      (req as any).apiKeyUserId = keyRecord.userId;
+      (req as any).authenticatedViaApiKey = true;
+
+      return next();
+    } catch (error) {
+      console.error("API key authentication error:", error);
+      return res.status(500).json({ 
+        error: "Authentication failed",
+        message: "An error occurred during authentication" 
+      });
+    }
+  }
+
+  // No API key provided - allow anonymous access
+  // Session auth is also fine if present, but not required
+  next();
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -247,8 +298,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // POST /api/validate - Validate SAML metadata (web form and API)
   // SECURITY: Processes XML in memory only, never logs or stores raw XML
-  // Requires either session auth (logged in user) OR API key auth (X-API-Key header)
-  app.post("/api/validate", csrfProtection, requireAuth, validateLimiter, upload.single("file"), async (req, res) => {
+  // ANONYMOUS: Allows anonymous validation (rate-limited 10/hour per IP)
+  // API ACCESS: If X-API-Key header provided, key must be valid
+  app.post("/api/validate", csrfProtection, optionalAuth, validateLimiter, upload.single("file"), async (req, res) => {
     try {
       let xmlContent: string;
 
