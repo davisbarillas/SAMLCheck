@@ -437,17 +437,20 @@ export default function Results() {
             {paidSessionId ? (
               <Card className="p-6 border-chart-2/20 bg-chart-2/5">
                 <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                  <div className="flex items-start gap-3">
+                  <div className="flex items-start gap-3 flex-1">
                     <div className="p-2 rounded-lg bg-chart-2/10">
                       <CheckCircle className="h-6 w-6 text-chart-2" />
                     </div>
                     <div>
-                      <h3 className="text-xl font-semibold mb-1 flex items-center gap-2">
-                        Payment Successful
-                        <Badge variant="default" className="bg-chart-2">Paid</Badge>
+                      <h3 className="text-xl font-semibold mb-1">
+                        Audit Report Ready
                       </h3>
-                      <p className="text-sm text-muted-foreground leading-relaxed">
-                        Your PDF audit report is ready for download
+                      <p className="text-sm text-muted-foreground leading-relaxed mb-2">
+                        Your signed validation report is generated with an ID and integrity hash. 
+                        This is suitable for onboarding tickets, vendor assessments, and compliance evidence.
+                      </p>
+                      <p className="text-xs text-muted-foreground italic">
+                        Includes report ID, cryptographic hash, and remediation guidance.
                       </p>
                     </div>
                   </div>
@@ -537,13 +540,13 @@ export default function Results() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <h4 className="text-base font-semibold">Coming Soon: Advanced Features</h4>
+                      <h4 className="text-base font-semibold">Coming Soon</h4>
                       <Badge variant="secondary" className="text-xs uppercase tracking-wider">
                         Pro
                       </Badge>
                     </div>
                     <p className="text-sm text-muted-foreground leading-relaxed">
-                      API access, batch validation, custom rules, and team collaboration
+                      Bulk validation, CI integration, JSON export, team workspace
                     </p>
                   </div>
                 </div>
