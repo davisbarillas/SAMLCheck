@@ -148,7 +148,7 @@ export default function Home() {
         <div className="max-w-4xl mx-auto px-4 md:px-6 lg:px-8 py-16 md:py-24">
           <div className="text-center mb-12">
             <h1 className="text-4xl md:text-5xl font-bold tracking-tight mb-4">
-              SSO Metadata Validator
+              SAMLCheck
             </h1>
             <p className="text-lg text-muted-foreground mb-6 leading-relaxed">
               Validate SAML metadata XML files securely with instant feedback
