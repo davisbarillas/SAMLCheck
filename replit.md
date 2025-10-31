@@ -31,6 +31,32 @@ Provide enterprise-grade SAML metadata validation with:
 
 ## Recent Changes
 
+### 2025-10-31 - Security Hardening & Production Readiness
+- **Security Headers:** Added Helmet middleware for enterprise-grade protection
+  - Content Security Policy (CSP) with websocket support for Vite HMR
+  - HSTS with 1-year max age and subdomain inclusion
+  - X-Frame-Options DENY to prevent clickjacking
+  - X-Content-Type-Options nosniff to prevent MIME sniffing
+  - Referrer-Policy no-referrer to prevent leakage
+  - Permissions-Policy to disable camera/microphone/geolocation
+- **HTTPS Enforcement:** Automatic HTTP → HTTPS redirect in production
+  - Trust proxy configuration for correct HTTPS detection
+  - Safe handling of missing host headers (prevents redirect loops)
+- **Rate Limiting:** Abuse prevention with express-rate-limit
+  - Validation endpoint: 10 requests/hour per IP
+  - Email submission: 3 requests/hour per IP
+- **Email Validation:** Enhanced RFC 5322 compliance
+  - Added validator library for industry-standard email validation
+  - Email sanitization (trim, lowercase, normalize)
+  - No logging of email addresses (privacy protection)
+- **Privacy Page:** Created `/privacy` route with transparency documentation
+  - Comprehensive explanation of data handling practices
+  - Details on in-memory processing and no-storage policy
+  - Security measures documentation for user confidence
+  - Added footer link to Privacy & Security page
+- **Documentation:** Updated replit.md with complete Security Model section
+- **Testing:** End-to-end verification of all security measures
+
 ### 2025-10-31 - PDF Reports & Email Integration
 - **PDF Audit Reports:** Implemented in-memory PDF generation with pdfkit
   - Professional layout with header, verdict summary, metadata details, and findings
