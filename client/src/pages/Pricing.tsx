@@ -107,7 +107,7 @@ export default function Pricing() {
     if (!user) {
       toast({
         title: "Sign in required",
-        description: "Please sign in to upgrade your plan",
+        description: "Sign in with Google, GitHub, or other providers to get started",
       });
       setLocation('/');
       return;
@@ -192,11 +192,14 @@ export default function Pricing() {
           ))}
         </div>
 
-        <div className="mt-16 text-center">
+        <div className="mt-16 text-center space-y-2">
           <p className="text-sm text-muted-foreground">
             All plans include secure in-memory processing, zero data storage, and enterprise-grade security.
           </p>
-          <p className="text-sm text-muted-foreground mt-2">
+          <p className="text-sm text-muted-foreground">
+            Sign in with <span className="font-medium">Google</span>, <span className="font-medium">GitHub</span>, or other providers to get started.
+          </p>
+          <p className="text-sm text-muted-foreground">
             Need custom limits? <a href="mailto:support@samlcheck.com" className="text-primary hover:underline">Contact us</a>
           </p>
         </div>
