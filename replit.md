@@ -29,8 +29,14 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **Shared:** TypeScript schemas and types, and Zod validation schemas are shared between frontend and backend.
 
 ### Feature Specifications
-- **Anonymous Validation:** Anyone can validate SAML XML without creating an account
+- **Anonymous Validation:** Anyone can validate SAML XML without creating an account (10 validations/hour per IP)
 - **API Access:** Programmatic validation via API keys for power users
+  - **Tiered Plans:** Free (50/month, 5/min), Pro (1000/month, 20/min), Team (10000/month, 100/min)
+  - **Monthly Quotas:** Automatic reset on 1st of each month with usage tracking
+  - **Rate Limiting:** Per-tier minute-based limits plus IP-based throttling for invalid keys
+  - **Usage Stats:** Real-time quota tracking in API responses (tier, used, limit, remaining)
+  - **Security:** Hashed API key storage, key rotation attack prevention via IP-based rate limiting
+  - **Header Support:** Both X-API-Key and Authorization: Bearer <key> accepted
 - Drag-and-drop file upload and XML paste input
 - Secure XML parsing with XXE protection
 - Entity ID extraction, ACS endpoint validation, certificate parsing, and expiration checking
@@ -75,6 +81,22 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **Development:** Allows unsafe-inline for Vite HMR only
 - **Implementation:** Environment-aware CSP configuration in server/index.ts
 - **Headers:** script-src, style-src, img-src, connect-src, font-src, object-src, base-uri, form-action, frame-ancestors configured
+
+#### Tiered API Access & Rate Limiting (October 2025)
+- **Database Schema:** `api_key_usage` table with (apiKeyHash, yearMonth, usageCount) and unique constraint on (apiKeyHash, yearMonth)
+- **Hashed Storage:** API keys hashed with SHA-256 before storage to prevent plaintext exposure
+- **Monthly Quota Reset:** Usage keys use pattern "hashedKey:YYYY-MM" for automatic reset on 1st of each month
+- **Tier Configuration:** Demo keys (demo-free, demo-pro, demo-team) for testing with tier-specific limits
+- **Default Tier:** Non-demo API keys default to 'free' tier (50/month quota, 5/min rate limit)
+- **Rate Limiting Architecture:**
+  - **Anonymous Users:** 10 requests/hour per IP (via anonymousValidateLimiter)
+  - **Valid API Keys:** Tier-based limits (free: 5/min, pro: 20/min, team: 100/min)
+  - **Invalid API Keys:** IP-based rate limiting (`invalid-${req.ip}`) to prevent key rotation attacks
+- **Middleware Order:** csrfProtection → anonymousValidateLimiter → tierBasedRateLimiter → optionalAuth
+  - Rate limiting occurs BEFORE authentication to throttle invalid keys
+- **Key Rotation Prevention:** Invalid/unknown keys share IP-based bucket to prevent DoS via key rotation
+- **Usage Stats:** All API responses include tier, used_this_month, limit, remaining fields
+- **Future Extension:** When Stripe integration goes live, extend getApiKeyTier() to source plan data dynamically
 
 ## External Dependencies
 
