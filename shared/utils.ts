@@ -74,7 +74,7 @@ export function getCertSubject(certPem: string): string | null {
 
     const cert = forge.pki.certificateFromPem(cleanCert);
     const subject = cert.subject.attributes
-      .map(attr => `${attr.shortName}=${attr.value}`)
+      .map((attr: any) => `${attr.shortName}=${attr.value}`)
       .join(', ');
     
     return subject;
