@@ -12,6 +12,8 @@ import {
   Sparkles,
   Calendar,
   ArrowLeft,
+  Download,
+  Loader2,
 } from "lucide-react";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -19,12 +21,16 @@ import { ProModal } from "@/components/ProModal";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import type { ValidationResult } from "@shared/schema";
 
 export default function Results() {
   const [, setLocation] = useLocation();
   const [result, setResult] = useState<ValidationResult | null>(null);
   const [isProModalOpen, setIsProModalOpen] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     const stored = sessionStorage.getItem("validationResult");
@@ -34,6 +40,47 @@ export default function Results() {
       setLocation("/");
     }
   }, [setLocation]);
+
+  const downloadPdfMutation = useMutation({
+    mutationFn: async () => {
+      if (!result) {
+        throw new Error("No validation result available");
+      }
+
+      const response = await apiRequest("POST", "/api/download-report", result);
+      
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ message: "Failed to generate PDF" }));
+        throw new Error(error.message || "Failed to generate PDF");
+      }
+
+      // Get the PDF blob
+      const blob = await response.blob();
+      
+      // Create download link
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `samlcheck-report-${new Date().toISOString().split('T')[0]}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    },
+    onSuccess: () => {
+      toast({
+        title: "PDF Downloaded",
+        description: "Your validation report has been downloaded successfully.",
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Download Failed",
+        description: error.message || "Failed to generate PDF report",
+        variant: "destructive",
+      });
+    },
+  });
 
   if (!result) {
     return null;
@@ -339,36 +386,73 @@ export default function Results() {
             )}
           </div>
 
-          {/* Pro Feature Stub */}
-          <Card className="p-6 border-primary/20 bg-primary/5">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-primary/10">
-                  <Sparkles className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="text-xl font-semibold">Download PDF Report</h3>
-                    <Badge variant="secondary" className="text-xs uppercase tracking-wider">
-                      Pro
-                    </Badge>
+          {/* PDF Download Feature */}
+          <div className="space-y-4">
+            <Card className="p-6 border-primary/20 bg-primary/5">
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <FileText className="h-6 w-6 text-primary" />
                   </div>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    Generate professional PDF reports for sharing with clients or compliance teams
-                  </p>
+                  <div>
+                    <h3 className="text-xl font-semibold mb-1">Download Audit Report</h3>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      Generate a professional PDF report for sharing with clients or compliance teams
+                    </p>
+                  </div>
                 </div>
+                <Button
+                  onClick={() => downloadPdfMutation.mutate()}
+                  variant="default"
+                  className="whitespace-nowrap"
+                  disabled={downloadPdfMutation.isPending}
+                  data-testid="button-download-pdf"
+                >
+                  {downloadPdfMutation.isPending ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    <>
+                      <Download className="mr-2 h-4 w-4" />
+                      Download PDF
+                    </>
+                  )}
+                </Button>
               </div>
-              <Button
-                onClick={() => setIsProModalOpen(true)}
-                variant="default"
-                className="whitespace-nowrap"
-                data-testid="button-pdf-report"
-              >
-                <FileText className="mr-2 h-4 w-4" />
-                Get Early Access
-              </Button>
-            </div>
-          </Card>
+            </Card>
+
+            {/* Future Pro Features Promo */}
+            <Card className="p-6 border-muted">
+              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="p-2 rounded-lg bg-muted">
+                    <Sparkles className="h-5 w-5 text-muted-foreground" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <h4 className="text-base font-semibold">Coming Soon: Advanced Features</h4>
+                      <Badge variant="secondary" className="text-xs uppercase tracking-wider">
+                        Pro
+                      </Badge>
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-relaxed">
+                      API access, batch validation, custom rules, and team collaboration
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  onClick={() => setIsProModalOpen(true)}
+                  variant="outline"
+                  className="whitespace-nowrap"
+                  data-testid="button-early-access"
+                >
+                  Get Early Access
+                </Button>
+              </div>
+            </Card>
+          </div>
         </div>
       </main>
 

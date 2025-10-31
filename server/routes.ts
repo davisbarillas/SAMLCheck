@@ -4,6 +4,8 @@ import multer from "multer";
 import { analyzeMetadata } from "./xmlValidator";
 import { validateRequestSchema, emailSubmissionSchema } from "@shared/schema";
 import { sendEarlyAccessConfirmation } from "./lib/resend";
+import { generateValidationReportPDF } from "./lib/pdfGenerator";
+import type { ValidationResult } from "@shared/schema";
 
 // SECURITY: Configure multer to use memory storage only
 // Files are NEVER written to disk
@@ -66,6 +68,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(500).json({
         error: "Validation failed",
         message: "An error occurred while processing your request",
+      });
+    }
+  });
+
+  // POST /api/download-report - Generate and download PDF audit report
+  // SECURITY: PDF generated in-memory from stored validation result
+  app.post("/api/download-report", async (req, res) => {
+    try {
+      const result = req.body as ValidationResult;
+
+      if (!result || !result.verdict) {
+        return res.status(400).json({
+          error: "No validation result",
+          message: "Please run a validation first",
+        });
+      }
+
+      // TODO: Add Stripe paywall check here (currently disabled)
+      // const hasAccess = await checkStripeSubscription(req.user);
+      // if (!hasAccess) { return res.status(402).json({ error: "Payment required" }); }
+
+      // Generate PDF in memory
+      const pdfBuffer = await generateValidationReportPDF(result);
+
+      // Set headers for file download
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', 'attachment; filename="samlcheck-report.pdf"');
+      res.setHeader('Content-Length', pdfBuffer.length);
+
+      // Send PDF
+      return res.send(pdfBuffer);
+      
+    } catch (error) {
+      console.error("PDF generation error:", error);
+      return res.status(500).json({
+        error: "PDF generation failed",
+        message: "An error occurred while generating your report",
       });
     }
   });
