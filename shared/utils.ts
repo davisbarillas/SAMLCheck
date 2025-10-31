@@ -20,11 +20,14 @@ export function sha256Hash(data: string): string {
  */
 export function certFingerprintSha256(certPem: string): string | null {
   try {
-    let cleanCert = certPem.replace(/\s/g, "");
+    // Clean certificate: strip existing headers/footers and all whitespace
+    let cleanCert = certPem
+      .replace(/-----BEGIN CERTIFICATE-----/g, "")
+      .replace(/-----END CERTIFICATE-----/g, "")
+      .replace(/\s/g, "");
     
-    if (!cleanCert.includes("BEGIN CERTIFICATE")) {
-      cleanCert = `-----BEGIN CERTIFICATE-----\n${cleanCert}\n-----END CERTIFICATE-----`;
-    }
+    // Re-wrap with proper PEM headers
+    cleanCert = `-----BEGIN CERTIFICATE-----\n${cleanCert}\n-----END CERTIFICATE-----`;
 
     const cert = forge.pki.certificateFromPem(cleanCert);
     const derBytes = forge.asn1.toDer(forge.pki.certificateToAsn1(cert)).getBytes();
@@ -41,11 +44,14 @@ export function certFingerprintSha256(certPem: string): string | null {
  */
 export function parseCertDates(certPem: string): { notBefore: string | null; notAfter: string | null } {
   try {
-    let cleanCert = certPem.replace(/\s/g, "");
+    // Clean certificate: strip existing headers/footers and all whitespace
+    let cleanCert = certPem
+      .replace(/-----BEGIN CERTIFICATE-----/g, "")
+      .replace(/-----END CERTIFICATE-----/g, "")
+      .replace(/\s/g, "");
     
-    if (!cleanCert.includes("BEGIN CERTIFICATE")) {
-      cleanCert = `-----BEGIN CERTIFICATE-----\n${cleanCert}\n-----END CERTIFICATE-----`;
-    }
+    // Re-wrap with proper PEM headers
+    cleanCert = `-----BEGIN CERTIFICATE-----\n${cleanCert}\n-----END CERTIFICATE-----`;
 
     const cert = forge.pki.certificateFromPem(cleanCert);
     
@@ -66,11 +72,14 @@ export function parseCertDates(certPem: string): { notBefore: string | null; not
  */
 export function getCertSubject(certPem: string): string | null {
   try {
-    let cleanCert = certPem.replace(/\s/g, "");
+    // Clean certificate: strip existing headers/footers and all whitespace
+    let cleanCert = certPem
+      .replace(/-----BEGIN CERTIFICATE-----/g, "")
+      .replace(/-----END CERTIFICATE-----/g, "")
+      .replace(/\s/g, "");
     
-    if (!cleanCert.includes("BEGIN CERTIFICATE")) {
-      cleanCert = `-----BEGIN CERTIFICATE-----\n${cleanCert}\n-----END CERTIFICATE-----`;
-    }
+    // Re-wrap with proper PEM headers
+    cleanCert = `-----BEGIN CERTIFICATE-----\n${cleanCert}\n-----END CERTIFICATE-----`;
 
     const cert = forge.pki.certificateFromPem(cleanCert);
     const subject = cert.subject.attributes

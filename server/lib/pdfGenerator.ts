@@ -165,13 +165,6 @@ export function generateValidationReportPDF(result: ValidationResult): Promise<B
                                 finding.type === 'warning' ? warnColor :
                                 mutedColor;
 
-          // Finding box
-          const findingY = doc.y;
-          doc.roundedRect(60, findingY, doc.page.width - 120, 'auto', 4)
-             .stroke(borderColor);
-
-          doc.y = findingY + 12;
-
           // Title
           doc.fontSize(11)
              .fillColor(findingColor)
