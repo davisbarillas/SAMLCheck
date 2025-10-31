@@ -53,47 +53,50 @@ const earlyAccessLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-// API Key authentication middleware
-const authenticateApiKey = async (req: Request, res: Response, next: NextFunction) => {
+// Middleware: Require either session auth OR API key auth
+const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   const apiKey = req.headers["x-api-key"] as string;
 
-  if (!apiKey) {
-    // No API key provided, continue (session auth will be checked by isAuthenticated if needed)
+  // Check for API key authentication first
+  if (apiKey) {
+    try {
+      const hashedKey = hashApiKey(apiKey);
+      const keyRecord = await storage.getApiKeyByKey(hashedKey);
+
+      if (!keyRecord) {
+        return res.status(401).json({ 
+          error: "Invalid API key",
+          message: "The provided API key is invalid or has been revoked" 
+        });
+      }
+
+      // Update usage stats
+      await storage.updateApiKeyUsage(keyRecord.id);
+
+      // Attach user ID to request for downstream use
+      (req as any).apiKeyUserId = keyRecord.userId;
+      (req as any).authenticatedViaApiKey = true;
+
+      return next();
+    } catch (error) {
+      console.error("API key authentication error:", error);
+      return res.status(500).json({ 
+        error: "Authentication failed",
+        message: "An error occurred during authentication" 
+      });
+    }
+  }
+
+  // No API key - check for session authentication
+  if ((req as any).user) {
     return next();
   }
 
-  try {
-    // Hash the API key to compare with stored hash
-    const hashedKey = hashApiKey(apiKey);
-    console.log('[API Auth] Looking up hashed key:', hashedKey.substring(0, 16) + '...');
-    const keyRecord = await storage.getApiKeyByKey(hashedKey);
-
-    console.log('[API Auth] Key record found:', keyRecord ? `ID: ${keyRecord.id}, Revoked: ${keyRecord.revokedAt}` : 'null');
-
-    if (!keyRecord) {
-      console.log('[API Auth] Rejecting - key not found or revoked');
-      return res.status(401).json({ 
-        error: "Invalid API key",
-        message: "The provided API key is invalid or has been revoked" 
-      });
-    }
-
-    // Update usage stats
-    await storage.updateApiKeyUsage(keyRecord.id);
-
-    // Attach user ID to request for downstream use
-    (req as any).apiKeyUserId = keyRecord.userId;
-    (req as any).authenticatedViaApiKey = true;
-
-    console.log('[API Auth] Authenticated user:', keyRecord.userId);
-    next();
-  } catch (error) {
-    console.error("API key authentication error:", error);
-    return res.status(500).json({ 
-      error: "Authentication failed",
-      message: "An error occurred during authentication" 
-    });
-  }
+  // No authentication provided at all
+  return res.status(401).json({
+    error: "Authentication required",
+    message: "Please log in or provide a valid API key (X-API-Key header)"
+  });
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -203,8 +206,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // POST /api/validate - Validate SAML metadata (web form and API)
   // SECURITY: Processes XML in memory only, never logs or stores raw XML
-  // Supports both session auth (web) and API key auth (X-API-Key header)
-  app.post("/api/validate", authenticateApiKey, validateLimiter, upload.single("file"), async (req, res) => {
+  // Requires either session auth (logged in user) OR API key auth (X-API-Key header)
+  app.post("/api/validate", requireAuth, validateLimiter, upload.single("file"), async (req, res) => {
     try {
       let xmlContent: string;
 
