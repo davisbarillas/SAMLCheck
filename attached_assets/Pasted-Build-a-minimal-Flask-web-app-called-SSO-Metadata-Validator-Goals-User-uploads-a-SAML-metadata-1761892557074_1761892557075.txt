@@ -1,0 +1,137 @@
+Build a minimal Flask web app called "SSO Metadata Validator".
+
+Goals:
+
+User uploads a SAML metadata XML file OR pastes the XML text into a textarea.
+
+The backend parses the XML safely (use defusedxml to avoid XXE and entity expansion attacks).
+
+The app returns a human-readable validation report on a results page.
+
+Important behavior:
+
+Process the file ONLY in memory. Do not write the uploaded file or its contents to disk, do not save it to a database, and do not log it to console/server logs. Assume this is security-sensitive.
+
+After processing, discard the raw XML.
+
+Never echo the full XML back to the user. Only show extracted fields.
+
+What to extract and show in the results:
+
+Entity ID / Issuer.
+
+Assertion Consumer Service (ACS) URLs and their Bindings.
+
+SingleLogoutService URLs if present.
+
+Certificate details:
+
+Is there at least one X.509 certificate?
+
+Certificate "NotBefore" / "NotAfter" validity dates if available. If the dates aren’t in the XML, just say "Expiration could not be determined from metadata."
+
+Basic checks:
+
+FAIL if no ACS is defined.
+
+FAIL if no certificate is present.
+
+WARN if there are multiple ACS endpoints.
+
+WARN if HTTP bindings are used instead of HTTPS.
+
+A summary verdict at the top:
+
+"PASS" if all required elements exist (issuer, ACS, certificate).
+
+"FAIL" if required elements are missing.
+
+"WARN" if required elements exist but there are advisory issues.
+
+Pages / routes:
+
+GET /
+
+Page with:
+
+Title "SSO Metadata Validator"
+
+A short safety notice: "Your file is processed in memory only and never stored."
+
+A file upload field for .xml
+
+A large textarea alternative for pasting XML
+
+A "Validate Metadata" button that POSTs to /validate
+
+POST /validate
+
+Read the uploaded file OR textarea input (prefer file if both are present).
+
+Parse XML with defusedxml.ElementTree.
+
+Extract the data above.
+
+Render a results template showing:
+
+Verdict (PASS / FAIL / WARN) in big text
+
+List of findings (bullet list or table)
+
+Section called "Details we found:" with issuer, ACS endpoints, cert info, etc.
+
+DO NOT show raw XML in the results.
+
+DO NOT log raw XML on the server.
+
+After rendering, do not keep the XML content in memory.
+
+Tech / structure:
+
+Use Flask with templates (Jinja2).
+
+Create app.py for the Flask app.
+
+Create a simple templates/ folder with:
+
+index.html
+
+results.html
+
+Use basic Tailwind-style utility classes in the HTML for layout even if Tailwind isn’t actually installed yet (so styling is clean and easy to upgrade later).
+
+Put all parsing/validation logic in a helper function like analyze_metadata(xml_bytes: bytes) -> dict.
+
+Security / hygiene requirements:
+
+Use from defusedxml.ElementTree import fromstring instead of the unsafe XML parsers.
+
+Do not eval or execute anything from the XML.
+
+Don’t trust external entities.
+
+Assume XML might be hostile.
+
+Future hook (just stub it for now):
+
+On the results page, include a "Download PDF Report (Pro)" button that doesn’t work yet, just links to #, so we can later add Stripe + PDF generation.
+
+Deliverables in code:
+
+A working Flask app that can run locally on Replit.
+
+requirements.txt including Flask and defusedxml.
+
+Minimal error handling: if the XML can’t be parsed, return a friendly "We couldn’t read that as valid SAML metadata XML."
+
+Finally:
+
+After you generate the project, also generate a short README.md explaining:
+
+what the tool does
+
+that it does not store uploads
+
+how to run it on Replit (python main file, etc.).
+
+Please produce the full codebase with files and contents.

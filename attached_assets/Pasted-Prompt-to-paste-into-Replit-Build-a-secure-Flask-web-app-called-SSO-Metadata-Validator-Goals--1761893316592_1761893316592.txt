@@ -1,0 +1,118 @@
+Prompt to paste into Replit:
+
+Build a secure Flask web app called "SSO Metadata Validator".
+
+Goals:
+
+Let users upload a SAML metadata XML file or paste XML text into a textarea.
+
+Parse and validate it safely using defusedxml (no unsafe parsers).
+
+Display clear results in a clean web interface.
+
+Do everything in memory only. Do not save or log the file contents.
+
+Core behavior:
+
+Extract these fields:
+
+Entity ID (Issuer)
+
+Assertion Consumer Service (ACS) URLs and bindings
+
+LogoutService URLs if present
+
+Certificate information (whether one exists, and expiration if found)
+
+Run basic validation checks:
+
+FAIL if no ACS URL
+
+FAIL if no certificate
+
+WARN if multiple ACS endpoints
+
+WARN if HTTP bindings instead of HTTPS
+
+Display an overall verdict:
+
+PASS = all key elements found
+
+WARN = valid but with advisory issues
+
+FAIL = missing required fields
+
+Security requirements:
+
+Use "from defusedxml.ElementTree import fromstring"
+
+Never write uploads to disk or print them to logs
+
+Show a small notice on the UI: "Your file is processed in memory only and never stored."
+
+If the XML cannot be parsed, show a friendly error message: "This does not appear to be valid SAML metadata."
+
+UI and routes:
+
+Route "/" (GET): form with file upload and XML textarea, plus a submit button
+
+Route "/validate" (POST): process the XML, run checks, and render a results page
+
+Route "/api/validate" (POST): accept JSON {"xml": "<EntityDescriptor>...</EntityDescriptor>"} and return JSON results (for future API use). The endpoint should work but require no auth yet. Add a comment noting "API key authentication will be added later."
+
+Results page:
+
+Show a title "Validation Results"
+
+Show a large verdict banner (PASS / WARN / FAIL)
+
+List the extracted fields
+
+Show bullet points of findings (warnings and fails)
+
+Footer: "Processed locally, no data stored"
+
+Monetization stubs:
+
+Add a "Download PDF Report (Pro)" button that currently does nothing except open a modal or message saying:
+"Coming soon: Professional PDF report for sharing with clients or compliance teams. Enter your email to get early access."
+
+Store the email in memory or print to console for now (no persistence)
+
+Include a placeholder comment where Stripe Checkout integration will go
+
+Add a small "API (coming soon)" note that links to the /api/validate endpoint
+
+Tech stack and structure:
+
+Python Flask app with templates
+
+File structure:
+app.py
+/templates
+index.html
+results.html
+/static
+style.css
+requirements.txt
+README.md
+
+README contents:
+
+Explain what the app does
+
+Emphasize security (in-memory only, uses defusedxml)
+
+Explain how to run it locally on Replit
+
+Include a roadmap section for future versions:
+
+Add real PDF generator (using ReportLab or WeasyPrint)
+
+Add Stripe payment for Pro reports
+
+Add API keys for paid plans
+
+Add team dashboards and audit history (without storing raw metadata)
+
+At the end, include comments where each future feature (PDF, Stripe, API keys, auth) will go. The app should run end-to-end locally and display working results.
