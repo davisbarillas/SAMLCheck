@@ -70,13 +70,22 @@ export default function Home() {
 
   const validateMutation = useMutation({
     mutationFn: async () => {
+      console.log("[VALIDATE] Starting validation, activeTab:", activeTab);
+      console.log("[VALIDATE] xmlText length:", xmlText.length);
+      console.log("[VALIDATE] selectedFile:", selectedFile?.name);
+      
       if (activeTab === "paste") {
         const trimmedXml = xmlText.trim();
+        console.log("[VALIDATE] Trimmed XML length:", trimmedXml.length);
         if (!trimmedXml) {
           throw new Error("Please provide XML content to validate");
         }
+        console.log("[VALIDATE] Sending POST to /api/validate with XML paste");
         // Use apiRequest for text paste (JSON-based with proper error handling)
-        return apiRequest<ValidationResult>("POST", "/api/validate", { xml: trimmedXml });
+        const response = await apiRequest("POST", "/api/validate", { xml: trimmedXml });
+        const result = await response.json() as ValidationResult;
+        console.log("[VALIDATE] Received result:", result);
+        return result;
       } else if (activeTab === "upload" && selectedFile) {
         // Use FormData for file upload to maintain multipart/form-data support
         const formData = new FormData();
@@ -105,7 +114,12 @@ export default function Home() {
       throw new Error("No content to validate");
     },
     onSuccess: (result) => {
-      sessionStorage.setItem("validationResult", JSON.stringify(result));
+      console.log("[MUTATION SUCCESS] Result received:", result);
+      console.log("[MUTATION SUCCESS] Result verdict:", result.verdict);
+      const stringified = JSON.stringify(result);
+      console.log("[MUTATION SUCCESS] Stringified result:", stringified.substring(0, 200));
+      sessionStorage.setItem("validationResult", stringified);
+      console.log("[MUTATION SUCCESS] Stored in sessionStorage, navigating to /results");
       setLocation("/results");
     },
     onError: (error: Error) => {
@@ -118,6 +132,11 @@ export default function Home() {
   });
 
   const handleSubmit = () => {
+    console.log("[SUBMIT] handleSubmit called");
+    console.log("[SUBMIT] activeTab:", activeTab);
+    console.log("[SUBMIT] selectedFile:", selectedFile);
+    console.log("[SUBMIT] xmlText length:", xmlText.length);
+    
     if (activeTab === "upload" && !selectedFile) {
       toast({
         title: "No file selected",
@@ -136,6 +155,7 @@ export default function Home() {
       return;
     }
 
+    console.log("[SUBMIT] Calling validateMutation.mutate()");
     validateMutation.mutate();
   };
 

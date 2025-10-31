@@ -28,9 +28,13 @@ export default function Results() {
 
   useEffect(() => {
     const stored = sessionStorage.getItem("validationResult");
+    console.log("[RESULTS] Reading from sessionStorage:", stored?.substring(0, 100));
     if (stored) {
-      setResult(JSON.parse(stored));
+      const parsed = JSON.parse(stored);
+      console.log("[RESULTS] Parsed result verdict:", parsed.verdict);
+      setResult(parsed);
     } else {
+      console.log("[RESULTS] No sessionStorage found, redirecting to home");
       setLocation("/");
     }
   }, [setLocation]);
