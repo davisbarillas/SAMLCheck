@@ -30,9 +30,9 @@ const pricingTiers: PricingTier[] = [
     features: [
       "SAML metadata validation",
       "Certificate expiration checks",
-      "Basic security findings",
+      "Security findings & warnings",
       "API access with key",
-      "Community support",
+      "Entity ID validation",
     ],
   },
   {
@@ -44,11 +44,11 @@ const pricingTiers: PricingTier[] = [
     rateLimit: "20 requests/minute",
     recommended: true,
     features: [
-      "Everything in Free",
-      "1,000 validations per month",
-      "Higher rate limits",
-      "Priority email support",
-      "Advanced security insights",
+      "SAML metadata validation",
+      "Certificate expiration checks",
+      "Security findings & warnings",
+      "API access with key",
+      "Entity ID validation",
     ],
   },
   {
@@ -59,11 +59,11 @@ const pricingTiers: PricingTier[] = [
     quota: "10,000 requests/month",
     rateLimit: "100 requests/minute",
     features: [
-      "Everything in Pro",
-      "10,000 validations per month",
-      "Highest rate limits",
-      "SLA guarantees",
-      "Dedicated support channel",
+      "SAML metadata validation",
+      "Certificate expiration checks",
+      "Security findings & warnings",
+      "API access with key",
+      "Entity ID validation",
     ],
   },
 ];
