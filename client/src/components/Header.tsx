@@ -8,7 +8,7 @@ export function Header() {
         <div className="max-w-6xl mx-auto flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 hover-elevate rounded-lg px-2 py-1 -ml-2" data-testid="link-home">
             <ShieldCheck className="h-6 w-6 text-primary" />
-            <span className="text-xl font-bold tracking-tight">SSO Metadata Validator</span>
+            <span className="text-xl font-bold tracking-tight">SAMLCheck</span>
           </Link>
           <div className="flex items-center gap-4">
             <span className="text-sm text-muted-foreground">API Coming Soon</span>
