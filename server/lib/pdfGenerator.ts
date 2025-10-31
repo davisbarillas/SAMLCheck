@@ -70,15 +70,15 @@ export function generateValidationReportPDF(result: ValidationResult): Promise<B
          .moveDown(1.5);
 
       // VERDICT SECTION
+      // Draw verdict box with colored border and light background
+      const verdictColor = result.verdict === 'PASS' ? passColor : 
+                          result.verdict === 'WARN' ? warnColor : 
+                          failColor;
+      
       doc.rect(50, doc.y, doc.page.width - 100, 80)
-         .fillAndStroke(
-           result.verdict === 'PASS' ? `${passColor}15` : 
-           result.verdict === 'WARN' ? `${warnColor}15` : 
-           `${failColor}15`,
-           result.verdict === 'PASS' ? passColor : 
-           result.verdict === 'WARN' ? warnColor : 
-           failColor
-         );
+         .fillOpacity(0.08)
+         .fillAndStroke(verdictColor, verdictColor)
+         .fillOpacity(1.0);
       
       const verdictY = doc.y + 15;
       doc.fontSize(32)
