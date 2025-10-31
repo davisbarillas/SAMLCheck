@@ -244,7 +244,7 @@ export default function Dashboard() {
               <div>
                 <Label className="text-xs text-muted-foreground">Endpoint</Label>
                 <code className="block mt-1 p-2 bg-muted rounded-md text-sm font-mono">
-                  POST https://{window.location.host}/api/validate
+                  POST https://samlcheck.com/api/validate
                 </code>
               </div>
               <div>
