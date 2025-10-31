@@ -14,7 +14,7 @@ Provide enterprise-grade SAML metadata validation with:
 
 ## Current State
 
-**Version:** 1.0.0 - MVP Complete
+**Version:** 1.1.0 - PDF Reports & Email Notifications
 
 **Status:** Fully functional web application with:
 - ✅ Drag-and-drop file upload
@@ -25,10 +25,23 @@ Provide enterprise-grade SAML metadata validation with:
 - ✅ Certificate parsing and expiration checking
 - ✅ PASS/WARN/FAIL verdict system
 - ✅ RESTful API endpoint
-- ✅ Pro feature stubs (PDF reports)
+- ✅ **NEW:** PDF audit report downloads
+- ✅ **NEW:** Email confirmations via Resend
 - ✅ Email collection for early access
 
 ## Recent Changes
+
+### 2025-10-31 - PDF Reports & Email Integration
+- **PDF Audit Reports:** Implemented in-memory PDF generation with pdfkit
+  - Professional layout with header, verdict summary, metadata details, and findings
+  - Download button on results page with loading states
+  - Generates filename with current date: `samlcheck-report-YYYY-MM-DD.pdf`
+  - POST /api/download-report endpoint (paywall stub ready for Stripe Phase 2)
+- **Email Confirmations:** Integrated Resend for transactional emails
+  - Beautiful HTML email template for early access confirmations
+  - Graceful error handling (email failures don't block user experience)
+  - Requires domain verification for production email sending
+- **SEO Improvements:** Added canonical URL and robots meta tags for better indexing
 
 ### 2025-10-31 - Branding & Domain Launch
 - **Launched on samlcheck.com domain** - Application now live on custom domain
@@ -70,9 +83,12 @@ Provide enterprise-grade SAML metadata validation with:
 - **XML Parsing:** fast-xml-parser (secure config)
 - **Certificate:** node-forge
 - **File Upload:** Multer (memory storage only)
+- **PDF Generation:** pdfkit (in-memory only)
+- **Email Service:** Resend (transactional emails)
 - **Key Routes:**
   - `POST /api/validate` - Main validation endpoint
-  - `POST /api/early-access` - Email collection
+  - `POST /api/download-report` - PDF generation endpoint
+  - `POST /api/early-access` - Email collection with confirmations
 
 ### Shared (`shared/`)
 - TypeScript schemas and types
@@ -140,11 +156,12 @@ Provide enterprise-grade SAML metadata validation with:
 
 ## Future Roadmap
 
-### Phase 2 - PDF Reports (Q2 2025)
-- Install ReportLab or WeasyPrint
-- Create professional PDF templates
-- Add Stripe integration
-- Implement payment flow
+### Phase 2 - Monetization (Q2 2025)
+- ✅ PDF generation (completed - currently free)
+- ⏳ Add Stripe integration for paid reports
+- ⏳ Implement payment flow and subscriptions
+- ⏳ User authentication system
+- ⏳ Premium features (batch validation, API access)
 
 ### Phase 3 - API Authentication (Q3 2025)
 - API key generation system
@@ -173,10 +190,12 @@ Provide enterprise-grade SAML metadata validation with:
 - Express 4.x
 - React 18.x
 
-### Security
+### Security & Services
 - fast-xml-parser - Secure XML parsing
 - node-forge - Certificate validation
 - Zod - Schema validation
+- pdfkit - PDF generation (in-memory)
+- Resend - Email delivery service
 
 ### UI/UX
 - Tailwind CSS - Styling
@@ -215,20 +234,28 @@ npm run check
 - Returns: ValidationResult
 - Auth: None (will add API keys later)
 
+### POST /api/download-report
+- Accepts: JSON (ValidationResult object)
+- Returns: PDF file download
+- Auth: None (paywall stub ready for Phase 2)
+- Note: Generates PDF in-memory, never stores data
+
 ### POST /api/early-access
 - Accepts: JSON { email: string }
 - Returns: Success message
-- Purpose: PDF report waitlist
+- Side Effect: Sends confirmation email via Resend
+- Purpose: Future pro features waitlist
 
 ## Notes for Future Development
 
-1. **Never Store XML**: Maintain strict in-memory processing
-2. **API Keys**: Implement before public API launch
+1. **Never Store XML**: Maintain strict in-memory processing ✅
+2. **API Keys**: Implement before public API launch (Phase 3)
 3. **Rate Limiting**: Add before scaling
 4. **Audit Logs**: Store metadata hashes only, never full XML
-5. **PDF Generation**: Research best library (ReportLab vs WeasyPrint)
-6. **Stripe**: Use Checkout for simplicity
-7. **Email Service**: Choose provider for waitlist notifications
+5. **PDF Generation**: ✅ Implemented with pdfkit (in-memory)
+6. **Stripe**: Use Checkout for simplicity (Phase 2 - paywall stub ready)
+7. **Email Service**: ✅ Using Resend (requires domain verification for production)
+8. **Domain Verification**: Complete Resend domain verification for production email delivery
 
 ## Success Metrics
 
@@ -249,6 +276,8 @@ Early access requests and feedback: Collected via in-app form
 ---
 
 Last Updated: 2025-10-31
+Version: 1.1.0
 Project Type: Full-stack Web Application
 Primary Language: TypeScript
 Domain: samlcheck.com
+Email: via Resend (domain verification required)
