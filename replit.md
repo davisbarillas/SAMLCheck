@@ -30,6 +30,13 @@ Provide enterprise-grade SAML metadata validation with:
 
 ## Recent Changes
 
+### 2025-10-31 - Bug Fixes & Testing
+- Fixed critical bug: apiRequest now properly calls .json() on Response
+- Added sessionStorage clearing on Home page mount to prevent stale data
+- Fixed nested anchor tag in Header component (removed redundant <a>)
+- Verified end-to-end validation flow works correctly
+- Tested PASS/FAIL verdicts with valid and invalid XML
+
 ### 2025-01-30 - Initial Release
 - Created complete SAML metadata validator
 - Implemented secure XML parsing with fast-xml-parser
