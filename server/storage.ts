@@ -6,7 +6,7 @@ import {
   type ApiKey,
   type InsertApiKey,
 } from "@shared/schema";
-import { db } from "./db";
+import { db } from "./db.js";
 import { eq, and, isNull } from "drizzle-orm";
 import crypto from "crypto";
 

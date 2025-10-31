@@ -4,13 +4,13 @@ import multer from "multer";
 import rateLimit from "express-rate-limit";
 import validator from "validator";
 import Stripe from "stripe";
-import { analyzeMetadata } from "./xmlValidator";
+import { analyzeMetadata } from "./xmlValidator.js";
 import { validateRequestSchema, emailSubmissionSchema, createCheckoutSessionSchema, verifyPaymentSchema, createApiKeySchema } from "@shared/schema";
-import { sendEarlyAccessConfirmation } from "./lib/resend";
-import { generateValidationReportPDF } from "./lib/pdfGenerator";
+import { sendEarlyAccessConfirmation } from "./lib/resend.js";
+import { generateValidationReportPDF } from "./lib/pdfGenerator.js";
 import type { ValidationResult } from "@shared/schema";
-import { setupAuth, isAuthenticated } from "./replitAuth";
-import { storage, generateApiKey, hashApiKey } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth.js";
+import { storage, generateApiKey, hashApiKey } from "./storage.js";
 
 // SECURITY: Initialize Stripe with secret key
 if (!process.env.STRIPE_SECRET_KEY) {

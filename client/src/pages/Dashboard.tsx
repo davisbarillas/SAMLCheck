@@ -1,0 +1,343 @@
+import { useState } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
+import { Key, Copy, Trash2, Plus, AlertCircle, CheckCircle2 } from "lucide-react";
+import { format } from "date-fns";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
+interface ApiKeyData {
+  id: string;
+  name: string;
+  keyPreview: string;
+  createdAt: string;
+  lastUsedAt: string | null;
+  requestCount: number;
+}
+
+interface NewKeyResponse {
+  id: string;
+  key: string;
+  name: string;
+  createdAt: string;
+  message: string;
+}
+
+export default function Dashboard() {
+  const { user, isLoading } = useAuth();
+  const { toast } = useToast();
+  const [newKeyName, setNewKeyName] = useState("");
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [newlyCreatedKey, setNewlyCreatedKey] = useState<string | null>(null);
+  const [showKeyDialog, setShowKeyDialog] = useState(false);
+
+  // Fetch user's API keys
+  const { data: apiKeys, isLoading: keysLoading } = useQuery<ApiKeyData[]>({
+    queryKey: ["/api/keys"],
+    enabled: !!user,
+  });
+
+  // Create API key mutation
+  const createKeyMutation = useMutation({
+    mutationFn: async (name: string) => {
+      return apiRequest<NewKeyResponse>("POST", "/api/keys", { name });
+    },
+    onSuccess: (data) => {
+      setNewlyCreatedKey(data.key);
+      setShowKeyDialog(true);
+      setIsCreateDialogOpen(false);
+      setNewKeyName("");
+      queryClient.invalidateQueries({ queryKey: ["/api/keys"] });
+      toast({
+        title: "API Key Created",
+        description: "Your new API key has been generated. Save it now!",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to create API key. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Delete API key mutation
+  const deleteKeyMutation = useMutation({
+    mutationFn: async (keyId: string) => {
+      return apiRequest("DELETE", `/api/keys/${keyId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/keys"] });
+      toast({
+        title: "API Key Revoked",
+        description: "The API key has been permanently revoked.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to revoke API key. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({
+      title: "Copied!",
+      description: "API key copied to clipboard.",
+    });
+  };
+
+  const handleCreateKey = () => {
+    if (!newKeyName.trim()) {
+      toast({
+        title: "Name Required",
+        description: "Please enter a name for your API key.",
+        variant: "destructive",
+      });
+      return;
+    }
+    createKeyMutation.mutate(newKeyName);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-muted-foreground">Loading...</p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-muted-foreground">Please log in to access your dashboard.</p>
+      </div>
+    );
+  }
+
+  const initials = `${user.firstName?.[0] || ""}${user.lastName?.[0] || ""}`.toUpperCase() || user.email?.[0]?.toUpperCase() || "U";
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      
+      <main className="flex-1 px-4 md:px-6 py-8">
+        <div className="max-w-4xl mx-auto space-y-8">
+          {/* User Profile Section */}
+          <Card className="p-6">
+            <div className="flex items-center gap-4">
+              <Avatar className="h-16 w-16">
+                <AvatarImage src={user.profileImageUrl || undefined} alt={user.email || "User"} />
+                <AvatarFallback>{initials}</AvatarFallback>
+              </Avatar>
+              <div className="flex-1">
+                <h2 className="text-2xl font-bold">
+                  {user.firstName || user.lastName 
+                    ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
+                    : "Welcome"}
+                </h2>
+                <p className="text-muted-foreground">{user.email}</p>
+              </div>
+            </div>
+          </Card>
+
+          {/* API Keys Section */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-xl font-semibold">API Keys</h3>
+                <p className="text-sm text-muted-foreground">
+                  Use API keys to access SAMLCheck programmatically
+                </p>
+              </div>
+              <Button
+                onClick={() => setIsCreateDialogOpen(true)}
+                data-testid="button-create-api-key"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                Create Key
+              </Button>
+            </div>
+
+            {keysLoading ? (
+              <Card className="p-6">
+                <p className="text-center text-muted-foreground">Loading keys...</p>
+              </Card>
+            ) : apiKeys && apiKeys.length > 0 ? (
+              <div className="space-y-3">
+                {apiKeys.map((key) => (
+                  <Card key={key.id} className="p-4" data-testid={`card-api-key-${key.id}`}>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <Key className="h-4 w-4 text-muted-foreground" />
+                          <span className="font-medium">{key.name}</span>
+                        </div>
+                        <p className="text-sm font-mono text-muted-foreground">{key.keyPreview}</p>
+                        <div className="flex gap-4 text-xs text-muted-foreground">
+                          <span>Created: {format(new Date(key.createdAt), "MMM d, yyyy")}</span>
+                          {key.lastUsedAt && (
+                            <span>Last used: {format(new Date(key.lastUsedAt), "MMM d, yyyy")}</span>
+                          )}
+                          <span>{key.requestCount} requests</span>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => deleteKeyMutation.mutate(key.id)}
+                        disabled={deleteKeyMutation.isPending}
+                        data-testid={`button-delete-key-${key.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <Card className="p-6">
+                <p className="text-center text-muted-foreground">
+                  No API keys yet. Create one to get started.
+                </p>
+              </Card>
+            )}
+          </div>
+
+          {/* API Usage Example */}
+          <Card className="p-6">
+            <h4 className="font-semibold mb-3">Using the API</h4>
+            <div className="space-y-3">
+              <div>
+                <Label className="text-xs text-muted-foreground">Endpoint</Label>
+                <code className="block mt-1 p-2 bg-muted rounded-md text-sm font-mono">
+                  POST https://{window.location.host}/api/validate
+                </code>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Headers</Label>
+                <code className="block mt-1 p-2 bg-muted rounded-md text-sm font-mono">
+                  X-API-Key: your_api_key
+                </code>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">Request Body</Label>
+                <pre className="mt-1 p-2 bg-muted rounded-md text-sm font-mono overflow-x-auto">
+{`{
+  "xml": "<EntityDescriptor>...</EntityDescriptor>"
+}`}
+                </pre>
+              </div>
+            </div>
+          </Card>
+        </div>
+      </main>
+
+      <Footer />
+
+      {/* Create Key Dialog */}
+      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+        <DialogContent data-testid="dialog-create-key">
+          <DialogHeader>
+            <DialogTitle>Create API Key</DialogTitle>
+            <DialogDescription>
+              Give your API key a descriptive name to help you remember what it's for.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="key-name">Key Name</Label>
+              <Input
+                id="key-name"
+                placeholder="e.g., Production API, CI/CD Pipeline"
+                value={newKeyName}
+                onChange={(e) => setNewKeyName(e.target.value)}
+                data-testid="input-key-name"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleCreateKey}
+              disabled={createKeyMutation.isPending}
+              data-testid="button-confirm-create-key"
+            >
+              Create Key
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Show New Key Dialog */}
+      <Dialog open={showKeyDialog} onOpenChange={setShowKeyDialog}>
+        <DialogContent data-testid="dialog-new-key">
+          <DialogHeader>
+            <DialogTitle>Your API Key</DialogTitle>
+            <DialogDescription>
+              Copy this key now - you won't be able to see it again!
+            </DialogDescription>
+          </DialogHeader>
+          <Alert>
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Save this key securely</AlertTitle>
+            <AlertDescription>
+              For security reasons, this is the only time you'll be able to see this key.
+            </AlertDescription>
+          </Alert>
+          {newlyCreatedKey && (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <code className="flex-1 p-3 bg-muted rounded-md text-sm font-mono break-all">
+                  {newlyCreatedKey}
+                </code>
+                <Button
+                  size="icon"
+                  variant="outline"
+                  onClick={() => copyToClipboard(newlyCreatedKey)}
+                  data-testid="button-copy-key"
+                >
+                  <Copy className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                setShowKeyDialog(false);
+                setNewlyCreatedKey(null);
+              }}
+              data-testid="button-close-key-dialog"
+            >
+              <CheckCircle2 className="mr-2 h-4 w-4" />
+              I've Saved My Key
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
