@@ -30,6 +30,7 @@ export default function Results() {
   const [, setLocation] = useLocation();
   const [result, setResult] = useState<ValidationResult | null>(null);
   const [isProModalOpen, setIsProModalOpen] = useState(false);
+  const [paidSessionId, setPaidSessionId] = useState<string | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -39,7 +40,45 @@ export default function Results() {
     } else {
       setLocation("/");
     }
+
+    // Check if returning from successful payment
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionId = urlParams.get('session_id');
+    if (sessionId) {
+      setPaidSessionId(sessionId);
+      // Clean up URL
+      window.history.replaceState({}, '', window.location.pathname);
+    }
   }, [setLocation]);
+
+  const createCheckoutMutation = useMutation({
+    mutationFn: async () => {
+      if (!result) {
+        throw new Error("No validation result available");
+      }
+
+      const response = await apiRequest("POST", "/api/create-checkout-session", {
+        validationResult: result,
+      });
+      
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({ message: "Failed to create checkout" }));
+        throw new Error(error.message || "Failed to create checkout");
+      }
+
+      const data = await response.json();
+      
+      // Redirect to Stripe Checkout
+      window.location.href = data.url;
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "Checkout Failed",
+        description: error.message || "Failed to initiate payment",
+        variant: "destructive",
+      });
+    },
+  });
 
   const downloadPdfMutation = useMutation({
     mutationFn: async () => {
@@ -47,7 +86,14 @@ export default function Results() {
         throw new Error("No validation result available");
       }
 
-      const response = await apiRequest("POST", "/api/download-report", result);
+      if (!paidSessionId) {
+        throw new Error("Payment required to download PDF");
+      }
+
+      const response = await apiRequest("POST", "/api/download-report", {
+        validationResult: result,
+        sessionId: paidSessionId,
+      });
       
       if (!response.ok) {
         const error = await response.json().catch(() => ({ message: "Failed to generate PDF" }));
@@ -388,40 +434,99 @@ export default function Results() {
 
           {/* PDF Download Feature */}
           <div className="space-y-4">
-            <Card className="p-6 border-primary/20 bg-primary/5">
-              <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <div className="p-2 rounded-lg bg-primary/10">
-                    <FileText className="h-6 w-6 text-primary" />
+            {paidSessionId ? (
+              <Card className="p-6 border-chart-2/20 bg-chart-2/5">
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="p-2 rounded-lg bg-chart-2/10">
+                      <CheckCircle className="h-6 w-6 text-chart-2" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-semibold mb-1 flex items-center gap-2">
+                        Payment Successful
+                        <Badge variant="default" className="bg-chart-2">Paid</Badge>
+                      </h3>
+                      <p className="text-sm text-muted-foreground leading-relaxed">
+                        Your PDF audit report is ready for download
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-xl font-semibold mb-1">Download Audit Report</h3>
-                    <p className="text-sm text-muted-foreground leading-relaxed">
-                      Generate a professional PDF report for sharing with clients or compliance teams
-                    </p>
-                  </div>
+                  <Button
+                    onClick={() => downloadPdfMutation.mutate()}
+                    variant="default"
+                    className="whitespace-nowrap"
+                    disabled={downloadPdfMutation.isPending}
+                    data-testid="button-download-pdf"
+                  >
+                    {downloadPdfMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      <>
+                        <Download className="mr-2 h-4 w-4" />
+                        Download PDF
+                      </>
+                    )}
+                  </Button>
                 </div>
-                <Button
-                  onClick={() => downloadPdfMutation.mutate()}
-                  variant="default"
-                  className="whitespace-nowrap"
-                  disabled={downloadPdfMutation.isPending}
-                  data-testid="button-download-pdf"
-                >
-                  {downloadPdfMutation.isPending ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Generating...
-                    </>
-                  ) : (
-                    <>
-                      <Download className="mr-2 h-4 w-4" />
-                      Download PDF
-                    </>
-                  )}
-                </Button>
-              </div>
-            </Card>
+              </Card>
+            ) : (
+              <Card className="p-6 border-primary/20 bg-primary/5">
+                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3 flex-1">
+                    <div className="p-2 rounded-lg bg-primary/10">
+                      <FileText className="h-6 w-6 text-primary" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-semibold mb-1">Professional Audit Report</h3>
+                      <p className="text-sm text-muted-foreground leading-relaxed mb-3">
+                        Download a detailed PDF report for sharing with clients or compliance teams
+                      </p>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-3xl font-bold">$9.99</span>
+                        <span className="text-sm text-muted-foreground">one-time payment</span>
+                      </div>
+                      <ul className="mt-3 space-y-1 text-sm text-muted-foreground">
+                        <li className="flex items-center gap-2">
+                          <CheckCircle className="h-4 w-4 text-chart-2" />
+                          Professional formatting and branding
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle className="h-4 w-4 text-chart-2" />
+                          Complete validation details and findings
+                        </li>
+                        <li className="flex items-center gap-2">
+                          <CheckCircle className="h-4 w-4 text-chart-2" />
+                          Instant download after payment
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+                  <Button
+                    onClick={() => createCheckoutMutation.mutate()}
+                    variant="default"
+                    size="lg"
+                    className="whitespace-nowrap"
+                    disabled={createCheckoutMutation.isPending}
+                    data-testid="button-purchase-pdf"
+                  >
+                    {createCheckoutMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Loading...
+                      </>
+                    ) : (
+                      <>
+                        <Download className="mr-2 h-4 w-4" />
+                        Purchase Report
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </Card>
+            )}
 
             {/* Future Pro Features Promo */}
             <Card className="p-6 border-muted">

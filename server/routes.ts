@@ -3,11 +3,20 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import rateLimit from "express-rate-limit";
 import validator from "validator";
+import Stripe from "stripe";
 import { analyzeMetadata } from "./xmlValidator";
-import { validateRequestSchema, emailSubmissionSchema } from "@shared/schema";
+import { validateRequestSchema, emailSubmissionSchema, createCheckoutSessionSchema, verifyPaymentSchema } from "@shared/schema";
 import { sendEarlyAccessConfirmation } from "./lib/resend";
 import { generateValidationReportPDF } from "./lib/pdfGenerator";
 import type { ValidationResult } from "@shared/schema";
+
+// SECURITY: Initialize Stripe with secret key
+if (!process.env.STRIPE_SECRET_KEY) {
+  throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
+}
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+  apiVersion: "2025-10-29.clover",
+});
 
 // SECURITY: Configure multer to use memory storage only
 // Files are NEVER written to disk
@@ -93,27 +102,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // POST /api/download-report - Generate and download PDF audit report
   // SECURITY: PDF generated in-memory from stored validation result
+  // PAYMENT: Requires valid Stripe payment session ID
   app.post("/api/download-report", async (req, res) => {
     try {
-      const result = req.body as ValidationResult;
+      const { validationResult, sessionId } = req.body;
 
-      if (!result || !result.verdict) {
+      if (!validationResult || !validationResult.verdict) {
         return res.status(400).json({
           error: "No validation result",
           message: "Please run a validation first",
         });
       }
 
-      // TODO: Add Stripe paywall check here (currently disabled)
-      // const hasAccess = await checkStripeSubscription(req.user);
-      // if (!hasAccess) { return res.status(402).json({ error: "Payment required" }); }
+      // PAYMENT: Verify Stripe payment before generating PDF
+      if (!sessionId) {
+        return res.status(402).json({
+          error: "Payment required",
+          message: "Please complete payment to download your report",
+        });
+      }
+
+      try {
+        const session = await stripe.checkout.sessions.retrieve(sessionId);
+        
+        if (session.payment_status !== 'paid') {
+          return res.status(402).json({
+            error: "Payment not completed",
+            message: "Please complete payment to download your report",
+          });
+        }
+      } catch (stripeError) {
+        console.error("Payment verification error:", stripeError);
+        return res.status(402).json({
+          error: "Payment verification failed",
+          message: "Could not verify payment. Please try again.",
+        });
+      }
 
       // Generate PDF in memory
-      const pdfBuffer = await generateValidationReportPDF(result);
+      const pdfBuffer = await generateValidationReportPDF(validationResult);
 
       // Set headers for file download
+      const today = new Date().toISOString().split('T')[0];
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', 'attachment; filename="samlcheck-report.pdf"');
+      res.setHeader('Content-Disposition', `attachment; filename="samlcheck-report-${today}.pdf"`);
       res.setHeader('Content-Length', pdfBuffer.length);
 
       // Send PDF
@@ -128,10 +160,98 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // POST /api/create-checkout-session - Create Stripe Checkout session for PDF report payment
+  // SECURITY: Validation result is passed in request, never stored on server
+  app.post("/api/create-checkout-session", async (req, res) => {
+    try {
+      const validation = createCheckoutSessionSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({
+          error: "Invalid request",
+          message: "Please provide validation result",
+        });
+      }
+
+      const { validationResult } = validation.data;
+
+      // Create Stripe Checkout session for one-time payment
+      const session = await stripe.checkout.sessions.create({
+        payment_method_types: ['card'],
+        line_items: [
+          {
+            price_data: {
+              currency: 'usd',
+              product_data: {
+                name: 'SAML Metadata Audit Report',
+                description: 'Professional PDF audit report for your SAML metadata validation',
+              },
+              unit_amount: 999, // $9.99 in cents
+            },
+            quantity: 1,
+          },
+        ],
+        mode: 'payment',
+        success_url: `${req.headers.origin || 'https://samlcheck.com'}/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${req.headers.origin || 'https://samlcheck.com'}/results`,
+        metadata: {
+          entityId: validationResult.entityId || 'unknown',
+          verdict: validationResult.verdict,
+        },
+      });
+
+      return res.json({
+        sessionId: session.id,
+        url: session.url,
+      });
+      
+    } catch (error) {
+      console.error("Stripe checkout error:", error);
+      return res.status(500).json({
+        error: "Payment session failed",
+        message: "An error occurred while creating payment session",
+      });
+    }
+  });
+
+  // GET /api/verify-payment/:sessionId - Verify payment was successful
+  // SECURITY: Only confirms payment status, doesn't store any data
+  app.get("/api/verify-payment/:sessionId", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+
+      if (!sessionId) {
+        return res.status(400).json({
+          error: "Invalid request",
+          message: "Session ID is required",
+        });
+      }
+
+      // Retrieve session from Stripe
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+
+      if (session.payment_status === 'paid') {
+        return res.json({
+          paid: true,
+          metadata: session.metadata,
+        });
+      } else {
+        return res.json({
+          paid: false,
+        });
+      }
+      
+    } catch (error) {
+      console.error("Payment verification error:", error);
+      return res.status(500).json({
+        error: "Verification failed",
+        message: "An error occurred while verifying payment",
+      });
+    }
+  });
+
   // POST /api/early-access - Collect email for early access to Pro features
   // SECURITY: Rate limited, email validated, no permanent storage
-  // TODO: Add API key authentication (will be added later)
-  // TODO: Add Stripe integration for paid PDF reports (will be added later)
   app.post("/api/early-access", earlyAccessLimiter, async (req, res) => {
     try {
       const validation = emailSubmissionSchema.safeParse(req.body);
