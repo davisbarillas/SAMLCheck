@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { CloudUpload, FileCode, ArrowRight, Loader2 } from "lucide-react";
 import { Header } from "@/components/Header";
@@ -20,6 +20,11 @@ export default function Home() {
   const [isDragging, setIsDragging] = useState(false);
   const [activeTab, setActiveTab] = useState<string>("upload");
   const { toast } = useToast();
+
+  // Clear any previous validation results to ensure fresh validation
+  useEffect(() => {
+    sessionStorage.removeItem("validationResult");
+  }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

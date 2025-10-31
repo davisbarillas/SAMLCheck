@@ -58,13 +58,23 @@ export default function Results() {
       bgColor: "bg-destructive/10",
       borderColor: "border-destructive/20",
     },
-  };
+  } as const;
 
-  const config = verdictConfig[result.verdict];
+  // Defensive: Handle invalid or missing verdict
+  const verdict = result.verdict || "FAIL";
+  const config = verdictConfig[verdict] || verdictConfig.FAIL;
   const VerdictIcon = config.icon;
 
-  const errorFindings = result.findings.filter((f) => f.type === "error");
-  const warningFindings = result.findings.filter((f) => f.type === "warning");
+  // Defensive: Handle missing findings array
+  const findings = result.findings || [];
+  const errorFindings = findings.filter((f) => f.type === "error");
+  const warningFindings = findings.filter((f) => f.type === "warning");
+  
+  // Defensive: Handle missing certificate and other fields
+  const certificate = result.certificate || { present: false };
+  const acsEndpoints = result.acsEndpoints || [];
+  const logoutEndpoints = result.logoutEndpoints || [];
+  const certificates = result.certificates || [];
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -80,12 +90,12 @@ export default function Results() {
                 className={`text-6xl md:text-7xl font-black uppercase tracking-wide ${config.color}`}
                 data-testid="text-verdict"
               >
-                {result.verdict}
+                {verdict}
               </h1>
               <p className="text-xl text-foreground">
-                {result.verdict === "PASS"
+                {verdict === "PASS"
                   ? "Metadata validation successful"
-                  : result.verdict === "WARN"
+                  : verdict === "WARN"
                   ? "Validation passed with warnings"
                   : "Validation failed - issues found"}
               </p>
@@ -188,16 +198,16 @@ export default function Results() {
                   <Key className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
                   <div className="flex-1">
                     <h3 className="text-sm font-medium uppercase tracking-wide text-muted-foreground mb-2">
-                      X.509 Certificate{result.certificates && result.certificates.length > 1 ? 's' : ''}
+                      X.509 Certificate{certificates.length > 1 ? 's' : ''}
                     </h3>
                     <div className="space-y-2">
                       <div className="flex items-center gap-2">
-                        {result.certificate.present ? (
+                        {certificate.present ? (
                           <>
                             <CheckCircle className="h-4 w-4 text-chart-2" />
                             <span className="text-base" data-testid="text-certificate-present">
-                              {result.certificates && result.certificates.length > 1 
-                                ? `${result.certificates.length} certificates found`
+                              {certificates.length > 1 
+                                ? `${certificates.length} certificates found`
                                 : 'Certificate found'}
                             </span>
                           </>
@@ -211,9 +221,9 @@ export default function Results() {
                         )}
                       </div>
                       
-                      {result.certificates && result.certificates.length > 0 ? (
+                      {certificates.length > 0 ? (
                         <div className="space-y-4 mt-4">
-                          {result.certificates.map((cert, idx) => (
+                          {certificates.map((cert, idx) => (
                             <div key={idx} className="border-l-2 border-primary/20 pl-4 space-y-1">
                               {cert.use && (
                                 <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -253,7 +263,7 @@ export default function Results() {
                             </div>
                           ))}
                         </div>
-                      ) : result.certificate.present && !result.certificates ? (
+                      ) : certificate.present && certificates.length === 0 ? (
                         <p className="text-sm text-muted-foreground mt-2">
                           Expiration could not be determined from metadata
                         </p>
@@ -272,9 +282,9 @@ export default function Results() {
                   <h3 className="text-sm font-medium uppercase tracking-wide text-muted-foreground mb-2">
                     Assertion Consumer Service (ACS) Endpoints
                   </h3>
-                  {result.acsEndpoints.length > 0 ? (
+                  {acsEndpoints.length > 0 ? (
                     <div className="space-y-4">
-                      {result.acsEndpoints.map((acs, idx) => (
+                      {acsEndpoints.map((acs, idx) => (
                         <div
                           key={idx}
                           className="border-l-2 border-primary/20 pl-4 space-y-1"
@@ -303,7 +313,7 @@ export default function Results() {
             </Card>
 
             {/* Logout Endpoints */}
-            {result.logoutEndpoints && result.logoutEndpoints.length > 0 && (
+            {logoutEndpoints.length > 0 && (
               <Card className="p-6">
                 <div className="flex items-start gap-3 mb-4">
                   <LogOut className="h-5 w-5 text-primary flex-shrink-0 mt-0.5" />
@@ -312,7 +322,7 @@ export default function Results() {
                       Single Logout Service Endpoints
                     </h3>
                     <div className="space-y-4">
-                      {result.logoutEndpoints.map((logout, idx) => (
+                      {logoutEndpoints.map((logout, idx) => (
                         <div
                           key={idx}
                           className="border-l-2 border-primary/20 pl-4 space-y-1"
