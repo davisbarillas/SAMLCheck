@@ -1,4 +1,13 @@
 import { z } from "zod";
+import { sql } from 'drizzle-orm';
+import {
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  integer,
+} from "drizzle-orm/pg-core";
 
 // SAML Metadata Validation Schemas
 
@@ -120,3 +129,52 @@ export type ValidateRequest = z.infer<typeof validateRequestSchema>;
 export type EmailSubmission = z.infer<typeof emailSubmissionSchema>;
 export type CreateCheckoutSession = z.infer<typeof createCheckoutSessionSchema>;
 export type VerifyPayment = z.infer<typeof verifyPaymentSchema>;
+
+// ============ DATABASE TABLES ============
+
+// Session storage table (mandatory for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table (mandatory for Replit Auth)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
+
+// API Keys table for API access
+export const apiKeys = pgTable("api_keys", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: varchar("key").notNull().unique(), // The actual API key (hashed)
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: varchar("name").notNull(), // User-friendly name for the key
+  createdAt: timestamp("created_at").defaultNow(),
+  lastUsedAt: timestamp("last_used_at"),
+  requestCount: integer("request_count").default(0),
+  revokedAt: timestamp("revoked_at"), // null = active, date = revoked
+});
+
+export type ApiKey = typeof apiKeys.$inferSelect;
+export type InsertApiKey = typeof apiKeys.$inferInsert;
+
+// API Key schemas
+export const createApiKeySchema = z.object({
+  name: z.string().min(1, "Name is required").max(100, "Name too long"),
+});
+
+export type CreateApiKey = z.infer<typeof createApiKeySchema>;

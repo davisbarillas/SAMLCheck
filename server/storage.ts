@@ -1,38 +1,127 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
+import {
+  users,
+  apiKeys,
+  type User,
+  type UpsertUser,
+  type ApiKey,
+  type InsertApiKey,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, isNull } from "drizzle-orm";
+import crypto from "crypto";
 
-// modify the interface with any CRUD methods
-// you might need
-
+// Interface for storage operations
 export interface IStorage {
+  // User operations (mandatory for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  
+  // API Key operations
+  createApiKey(apiKey: InsertApiKey): Promise<ApiKey>;
+  getApiKeyByKey(key: string): Promise<ApiKey | undefined>;
+  getApiKeysByUserId(userId: string): Promise<ApiKey[]>;
+  deleteApiKey(id: string, userId: string): Promise<boolean>;
+  updateApiKeyUsage(id: string): Promise<void>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
+export class DatabaseStorage implements IStorage {
+  // ============ USER OPERATIONS (mandatory for Replit Auth) ============
 
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
-  }
-
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
-  }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  // ============ API KEY OPERATIONS ============
+
+  async createApiKey(apiKeyData: InsertApiKey): Promise<ApiKey> {
+    const [apiKey] = await db
+      .insert(apiKeys)
+      .values(apiKeyData)
+      .returning();
+    return apiKey;
+  }
+
+  async getApiKeyByKey(key: string): Promise<ApiKey | undefined> {
+    // Only return active (non-revoked) keys
+    const [apiKey] = await db
+      .select()
+      .from(apiKeys)
+      .where(and(
+        eq(apiKeys.key, key),
+        isNull(apiKeys.revokedAt)
+      ));
+    return apiKey;
+  }
+
+  async getApiKeysByUserId(userId: string): Promise<ApiKey[]> {
+    // Only return active (non-revoked) keys
+    const keys = await db
+      .select()
+      .from(apiKeys)
+      .where(and(
+        eq(apiKeys.userId, userId),
+        isNull(apiKeys.revokedAt)
+      ))
+      .orderBy(apiKeys.createdAt);
+    return keys;
+  }
+
+  async deleteApiKey(id: string, userId: string): Promise<boolean> {
+    // Soft delete by setting revokedAt timestamp
+    const result = await db
+      .update(apiKeys)
+      .set({ revokedAt: new Date() })
+      .where(and(
+        eq(apiKeys.id, id),
+        eq(apiKeys.userId, userId)
+      ))
+      .returning();
+    return result.length > 0;
+  }
+
+  async updateApiKeyUsage(id: string): Promise<void> {
+    await db
+      .update(apiKeys)
+      .set({
+        lastUsedAt: new Date(),
+        requestCount: db.$count(apiKeys.requestCount) + 1,
+      })
+      .where(eq(apiKeys.id, id));
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
+
+// ============ HELPER FUNCTIONS ============
+
+/**
+ * Generate a cryptographically secure API key
+ * Format: "sk_live_" + 32 random hex characters
+ */
+export function generateApiKey(): string {
+  const randomBytes = crypto.randomBytes(32);
+  return `sk_live_${randomBytes.toString('hex')}`;
+}
+
+/**
+ * Hash an API key for secure storage
+ */
+export function hashApiKey(key: string): string {
+  return crypto.createHash('sha256').update(key).digest('hex');
+}
