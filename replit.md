@@ -115,6 +115,59 @@ Provide enterprise-grade SAML metadata validation with:
 - No persistent storage of metadata
 - Session-based result passing
 
+## Security Model (Production Hardening)
+
+### Security Headers & HTTPS Enforcement
+- **Helmet Middleware:** Industry-standard security headers via helmet package
+  - Content Security Policy (CSP): Restricts resource loading to prevent XSS attacks
+  - HSTS: HTTP Strict Transport Security with 1-year max age and subdomain inclusion
+  - X-Frame-Options: DENY to prevent clickjacking attacks
+  - X-Content-Type-Options: nosniff to prevent MIME type sniffing
+  - Referrer-Policy: no-referrer to prevent referrer leakage
+  - Permissions-Policy: Disables camera, microphone, geolocation access
+- **HTTPS Enforcement:** Automatic HTTP → HTTPS redirect in production (disabled in development)
+- **Secure Session Cookies:** HTTP-only, Secure, SameSite=Lax flags enabled
+
+### Rate Limiting
+- **Validation Endpoint:** Max 10 requests per IP per hour (`/api/validate`)
+  - Prevents abuse and resource exhaustion
+  - Protects against automated scanning attempts
+- **Email Submission:** Max 3 requests per IP per hour (`/api/early-access`)
+  - Prevents email spam and list harvesting
+  - Mitigates brute force enumeration
+
+### Email Security
+- **RFC 5322 Validation:** All emails validated using industry-standard validator library
+- **Sanitization:** Emails trimmed, lowercased, and normalized before processing
+- **No Permanent Storage:** Emails discarded immediately after sending confirmation
+- **Resend Integration:** Domain-authenticated emails via DKIM/SPF
+- **Error Isolation:** Email failures don't block user experience
+- **Minimal Logging:** Only log action timestamps, never email addresses
+
+### Input Validation & Sanitization
+- **File Size Limit:** 5MB maximum to prevent resource exhaustion
+- **MIME Type Validation:** Strict XML file type checking
+- **XXE Protection:** XML External Entity attacks completely disabled via secure parser config
+- **Entity Expansion Protection:** Prevents billion laughs and similar attacks
+- **Malformed Input Rejection:** Invalid XML rejected before processing
+
+### Logging & Monitoring
+- **Generic Request Metadata:** Only timestamp, HTTP method, status code logged
+- **No Sensitive Data:** Never log XML content, email addresses, or entity IDs
+- **Error Messages:** Generic error responses (no internal details leaked)
+- **Security Events:** Rate limit violations logged for monitoring
+
+### Secrets Management
+- **Environment Variables:** All API keys and secrets stored in Replit Secrets
+- **Never Hardcoded:** No secrets in source code or version control
+- **Resend API Key:** Managed via Replit integration connector
+- **Session Secret:** Unique secret for session cookie signing
+
+### Privacy Page
+- **Transparency:** `/privacy` page documents all data handling practices
+- **User Education:** Explains in-memory processing, no storage policy
+- **Security Practices:** Details all security measures for user confidence
+
 ## User Preferences
 
 ### Design Style

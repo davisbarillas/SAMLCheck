@@ -1,6 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
+import rateLimit from "express-rate-limit";
+import validator from "validator";
 import { analyzeMetadata } from "./xmlValidator";
 import { validateRequestSchema, emailSubmissionSchema } from "@shared/schema";
 import { sendEarlyAccessConfirmation } from "./lib/resend";
@@ -23,10 +25,27 @@ const upload = multer({
   },
 });
 
+// SECURITY: Rate limiters to prevent abuse
+const validateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 10, // Max 10 validation requests per IP per hour
+  message: "Too many validation requests. Please try again later.",
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+const earlyAccessLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 3, // Max 3 email submissions per IP per hour
+  message: "Too many email submissions. Please try again later.",
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/validate - Validate SAML metadata (web form and API)
   // SECURITY: Processes XML in memory only, never logs or stores raw XML
-  app.post("/api/validate", upload.single("file"), async (req, res) => {
+  app.post("/api/validate", validateLimiter, upload.single("file"), async (req, res) => {
     try {
       let xmlContent: string;
 
@@ -110,9 +129,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // POST /api/early-access - Collect email for early access to Pro features
+  // SECURITY: Rate limited, email validated, no permanent storage
   // TODO: Add API key authentication (will be added later)
   // TODO: Add Stripe integration for paid PDF reports (will be added later)
-  app.post("/api/early-access", async (req, res) => {
+  app.post("/api/early-access", earlyAccessLimiter, async (req, res) => {
     try {
       const validation = emailSubmissionSchema.safeParse(req.body);
       
@@ -123,10 +143,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const { email } = validation.data;
+      let { email } = validation.data;
 
-      // Log early access request
-      console.log(`📧 Early access request from: ${email}`);
+      // SECURITY: Sanitize and normalize email
+      email = email.trim().toLowerCase();
+
+      // SECURITY: Additional RFC 5322 validation
+      if (!validator.isEmail(email)) {
+        return res.status(400).json({
+          error: "Invalid email",
+          message: "Please provide a valid email address",
+        });
+      }
+
+      // SECURITY: Log only action, not the email itself
+      console.log(`📧 Early access request received`);
       
       // Send confirmation email via Resend
       try {
@@ -136,6 +167,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.error('Failed to send confirmation email:', emailError);
       }
 
+      // SECURITY: Email is discarded after sending - no permanent storage
       return res.json({
         success: true,
         message: "Thank you! Check your email for confirmation.",

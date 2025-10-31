@@ -1,8 +1,56 @@
 import express, { type Request, Response, NextFunction } from "express";
+import helmet from "helmet";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
 const app = express();
+
+// SECURITY: Trust proxy headers (required for HTTPS detection behind reverse proxy)
+app.set('trust proxy', 1);
+
+// SECURITY: Force HTTPS in production (allows HTTP in development for local testing)
+if (process.env.NODE_ENV === "production") {
+  app.use((req, res, next) => {
+    // Only redirect if request is not already secure and host is known
+    if (!req.secure && req.get('host')) {
+      return res.redirect(301, `https://${req.get('host')}${req.url}`);
+    }
+    next();
+  });
+}
+
+// SECURITY: Add security headers with helmet
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"], // Allow inline scripts for React/Vite
+      styleSrc: ["'self'", "'unsafe-inline'"], // Allow inline styles for Tailwind
+      imgSrc: ["'self'", "data:", "https:"],
+      connectSrc: ["'self'", "ws:", "wss:"], // Allow websocket for Vite HMR
+      fontSrc: ["'self'", "data:"],
+      objectSrc: ["'none'"],
+      mediaSrc: ["'self'"],
+      frameSrc: ["'none'"],
+    },
+  },
+  hsts: {
+    maxAge: 31536000, // 1 year in seconds
+    includeSubDomains: true,
+    preload: true,
+  },
+  frameguard: {
+    action: "deny",
+  },
+  referrerPolicy: {
+    policy: "no-referrer",
+  },
+  permissionsPolicy: {
+    camera: [],
+    microphone: [],
+    geolocation: [],
+  },
+}));
 
 declare module 'http' {
   interface IncomingMessage {
