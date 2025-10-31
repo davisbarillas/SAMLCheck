@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import validator from "validator";
 import Stripe from "stripe";
 import { doubleCsrf } from "csrf-csrf";
@@ -69,8 +69,8 @@ const tierRateLimiters: Record<ApiTier, any> = {
       const apiKey = extractApiKey(req);
       const tier = getApiKeyTier(apiKey || '');
       // For demo keys, use the key itself for per-key limiting
-      // For unknown/invalid keys, use IP to prevent key rotation attacks
-      return tier ? apiKey! : `invalid-${req.ip}`;
+      // For unknown/invalid keys, use IPv6-safe IP to prevent key rotation attacks
+      return tier ? apiKey! : `invalid-${ipKeyGenerator(req.ip || 'unknown')}`;
     },
   }),
   pro: rateLimit({
@@ -83,7 +83,7 @@ const tierRateLimiters: Record<ApiTier, any> = {
     },
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => extractApiKey(req) || 'unknown',
+    keyGenerator: (req) => extractApiKey(req) || ipKeyGenerator(req.ip || 'unknown'),
   }),
   team: rateLimit({
     windowMs: 60 * 1000, // 1 minute
@@ -95,7 +95,7 @@ const tierRateLimiters: Record<ApiTier, any> = {
     },
     standardHeaders: true,
     legacyHeaders: false,
-    keyGenerator: (req) => extractApiKey(req) || 'unknown',
+    keyGenerator: (req) => extractApiKey(req) || ipKeyGenerator(req.ip || 'unknown'),
   }),
 };
 
