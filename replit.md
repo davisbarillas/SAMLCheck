@@ -45,6 +45,30 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **Secrets Management:** All API keys and secrets are stored in Replit Secrets and are never hardcoded.
 - **Zero External Dependencies:** Uses system fonts only (no Google Fonts CDN) to eliminate external attack vectors and SRI vulnerabilities.
 
+### Security Hardening (October 2025)
+#### CSRF Protection
+- **Library:** `csrf-csrf` v4.0.3 implementing double-submit cookie pattern per OWASP recommendations
+- **Token Endpoint:** GET /api/csrf-token provides tokens to authenticated sessions
+- **Token Header:** X-CSRF-Token required for all session-based POST/PUT/DELETE/PATCH requests
+- **Cookie Configuration:** csrf-token cookie with SameSite=Strict, HttpOnly=true, Secure in production
+- **Entropy:** 64-byte tokens with SESSION_SECRET as signing key
+- **Exemptions:** API key requests bypass CSRF check (not vulnerable to CSRF)
+- **Enforcement:** Mandatory token validation - requests abort if token fetch fails or is invalid
+- **Protected Routes:** /api/keys, /api/validate, /api/download-report, /api/create-checkout-session, /api/early-access
+- **Frontend:** Automatic token caching and header injection via apiRequest() helper; file upload requires explicit token fetch with hard-fail
+
+#### Sensitive Data Sanitization
+- **Log Filtering:** All JSON responses sanitized before logging using recursive sanitizeForLogging() function
+- **Redacted Fields:** 'key', 'password', 'token', 'secret', 'apiKey', 'api_key' logged as "[REDACTED]"
+- **Scope:** Applied to all server response logging in server/index.ts
+- **Purpose:** Prevents API keys, passwords, and tokens from appearing in server logs
+
+#### Content Security Policy
+- **Production:** No unsafe-inline directives (strict XSS protection)
+- **Development:** Allows unsafe-inline for Vite HMR only
+- **Implementation:** Environment-aware CSP configuration in server/index.ts
+- **Headers:** script-src, style-src, img-src, connect-src, font-src, object-src, base-uri, form-action, frame-ancestors configured
+
 ## External Dependencies
 
 - **Payment Processing:** Stripe (Stripe Checkout for one-time payments)
