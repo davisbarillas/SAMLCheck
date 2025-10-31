@@ -1,0 +1,146 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import multer from "multer";
+import { analyzeMetadata } from "./xmlValidator";
+import { validateRequestSchema, emailSubmissionSchema } from "@shared/schema";
+
+// SECURITY: Configure multer to use memory storage only
+// Files are NEVER written to disk
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === "text/xml" || file.mimetype === "application/xml" || file.originalname.endsWith(".xml")) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only XML files are allowed"));
+    }
+  },
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // POST /api/validate - Validate SAML metadata (web form and API)
+  // SECURITY: Processes XML in memory only, never logs or stores raw XML
+  app.post("/api/validate", upload.single("file"), async (req, res) => {
+    try {
+      let xmlContent: string;
+
+      // Get XML from either file upload or text input
+      if (req.file) {
+        // SECURITY: Read file from memory buffer, never touches disk
+        xmlContent = req.file.buffer.toString("utf-8");
+      } else if (req.body.xmlText) {
+        xmlContent = req.body.xmlText;
+      } else if (req.body.xml) {
+        // API endpoint support - JSON with xml property
+        const validation = validateRequestSchema.safeParse(req.body);
+        if (!validation.success) {
+          return res.status(400).json({
+            error: "Invalid request",
+            message: "Please provide XML content",
+          });
+        }
+        xmlContent = validation.data.xml;
+      } else {
+        return res.status(400).json({
+          error: "No XML provided",
+          message: "Please upload a file or paste XML content",
+        });
+      }
+
+      // SECURITY: Analyze metadata (XML is parsed safely, no external entities)
+      const result = analyzeMetadata(xmlContent);
+
+      // SECURITY: Clear XML from memory immediately after processing
+      xmlContent = "";
+
+      // Return validation result (never includes raw XML)
+      return res.json(result);
+      
+    } catch (error) {
+      console.error("Validation error:", error instanceof Error ? error.message : "Unknown error");
+      // SECURITY: Don't leak internal error details
+      return res.status(500).json({
+        error: "Validation failed",
+        message: "An error occurred while processing your request",
+      });
+    }
+  });
+
+  // POST /api/early-access - Collect email for early access to Pro features
+  // TODO: Add API key authentication (will be added later)
+  // TODO: Add Stripe integration for paid PDF reports (will be added later)
+  app.post("/api/early-access", async (req, res) => {
+    try {
+      const validation = emailSubmissionSchema.safeParse(req.body);
+      
+      if (!validation.success) {
+        return res.status(400).json({
+          error: "Invalid email",
+          message: validation.error.errors[0]?.message || "Please provide a valid email address",
+        });
+      }
+
+      const { email } = validation.data;
+
+      // TODO: Store in database for waitlist (currently just logging)
+      // For now, log to console as specified in requirements
+      console.log(`📧 Early access request from: ${email}`);
+      
+      // TODO: Send confirmation email
+      // TODO: Add to email marketing list
+
+      return res.json({
+        success: true,
+        message: "Thank you! We'll notify you when PDF reports are available.",
+      });
+      
+    } catch (error) {
+      console.error("Early access error:", error);
+      return res.status(500).json({
+        error: "Submission failed",
+        message: "An error occurred while processing your request",
+      });
+    }
+  });
+
+  const httpServer = createServer(app);
+
+  return httpServer;
+}
+
+/* 
+ * FUTURE ENHANCEMENTS - Commented placeholders for next version
+ * 
+ * 1. PDF Report Generation:
+ *    - Install: npm install pdfkit or weasyprint
+ *    - Create POST /api/generate-pdf endpoint
+ *    - Use validation result to generate formatted PDF
+ *    - Return PDF as downloadable file
+ * 
+ * 2. Stripe Integration:
+ *    - Install: npm install stripe
+ *    - Create POST /api/create-checkout endpoint
+ *    - Integrate Stripe Checkout for paid PDF reports
+ *    - Webhook handler for payment confirmation
+ * 
+ * 3. API Key Authentication:
+ *    - Add middleware to verify API keys
+ *    - Store API keys in database with user/plan association
+ *    - Rate limiting per API key
+ *    - Usage tracking and billing
+ * 
+ * 4. Team Dashboards:
+ *    - User authentication system
+ *    - Team/organization management
+ *    - Validation history (metadata-free audit logs)
+ *    - Usage analytics and reporting
+ * 
+ * 5. Database Schema for Production:
+ *    - users table (id, email, api_key, plan)
+ *    - validation_history (id, user_id, timestamp, verdict, entity_id_hash)
+ *      NOTE: Never store raw XML or full entity IDs for security
+ *    - early_access_emails (id, email, created_at, notified)
+ */
