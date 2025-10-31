@@ -1,14 +1,16 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
 import rateLimit from "express-rate-limit";
 import validator from "validator";
 import Stripe from "stripe";
 import { analyzeMetadata } from "./xmlValidator";
-import { validateRequestSchema, emailSubmissionSchema, createCheckoutSessionSchema, verifyPaymentSchema } from "@shared/schema";
+import { validateRequestSchema, emailSubmissionSchema, createCheckoutSessionSchema, verifyPaymentSchema, createApiKeySchema } from "@shared/schema";
 import { sendEarlyAccessConfirmation } from "./lib/resend";
 import { generateValidationReportPDF } from "./lib/pdfGenerator";
 import type { ValidationResult } from "@shared/schema";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { storage, generateApiKey, hashApiKey } from "./storage";
 
 // SECURITY: Initialize Stripe with secret key
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -51,7 +53,149 @@ const earlyAccessLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// API Key authentication middleware
+const authenticateApiKey = async (req: Request, res: Response, next: NextFunction) => {
+  const apiKey = req.headers["x-api-key"] as string;
+
+  if (!apiKey) {
+    // No API key provided, continue (session auth will be checked by isAuthenticated if needed)
+    return next();
+  }
+
+  try {
+    // Hash the API key to compare with stored hash
+    const hashedKey = hashApiKey(apiKey);
+    const keyRecord = await storage.getApiKeyByKey(hashedKey);
+
+    if (!keyRecord) {
+      return res.status(401).json({ 
+        error: "Invalid API key",
+        message: "The provided API key is invalid or has been revoked" 
+      });
+    }
+
+    // Update usage stats
+    await storage.updateApiKeyUsage(keyRecord.id);
+
+    // Attach user ID to request for downstream use
+    (req as any).apiKeyUserId = keyRecord.userId;
+    (req as any).authenticatedViaApiKey = true;
+
+    next();
+  } catch (error) {
+    console.error("API key authentication error:", error);
+    return res.status(500).json({ 
+      error: "Authentication failed",
+      message: "An error occurred during authentication" 
+    });
+  }
+};
+
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup Replit Auth
+  await setupAuth(app);
+
+  // ============ AUTH ROUTES ============
+
+  // GET /api/auth/user - Get current authenticated user
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // ============ API KEY MANAGEMENT ROUTES ============
+
+  // POST /api/keys - Generate new API key (requires authentication)
+  app.post('/api/keys', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      
+      const validation = createApiKeySchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({
+          error: "Invalid request",
+          message: validation.error.errors[0].message,
+        });
+      }
+
+      // Generate new API key
+      const plainKey = generateApiKey();
+      const hashedKey = hashApiKey(plainKey);
+
+      // Store hashed key in database
+      const apiKey = await storage.createApiKey({
+        key: hashedKey,
+        userId,
+        name: validation.data.name,
+      });
+
+      // Return the plain key (only time user will see it)
+      res.json({
+        id: apiKey.id,
+        key: plainKey, // Show this only once!
+        name: apiKey.name,
+        createdAt: apiKey.createdAt,
+        message: "Save this API key now - you won't be able to see it again!",
+      });
+    } catch (error) {
+      console.error("Error creating API key:", error);
+      res.status(500).json({ message: "Failed to create API key" });
+    }
+  });
+
+  // GET /api/keys - List user's API keys (requires authentication)
+  app.get('/api/keys', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const keys = await storage.getApiKeysByUserId(userId);
+
+      // Don't return actual keys, just metadata
+      const sanitizedKeys = keys.map(k => ({
+        id: k.id,
+        name: k.name,
+        createdAt: k.createdAt,
+        lastUsedAt: k.lastUsedAt,
+        requestCount: k.requestCount,
+        keyPreview: "sk_live_••••••••", // Masked
+      }));
+
+      res.json(sanitizedKeys);
+    } catch (error) {
+      console.error("Error fetching API keys:", error);
+      res.status(500).json({ message: "Failed to fetch API keys" });
+    }
+  });
+
+  // DELETE /api/keys/:id - Revoke an API key (requires authentication)
+  app.delete('/api/keys/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const keyId = req.params.id;
+
+      const success = await storage.deleteApiKey(keyId, userId);
+      
+      if (!success) {
+        return res.status(404).json({ message: "API key not found" });
+      }
+
+      res.json({ message: "API key revoked successfully" });
+    } catch (error) {
+      console.error("Error revoking API key:", error);
+      res.status(500).json({ message: "Failed to revoke API key" });
+    }
+  });
+
+  // ============ VALIDATION ROUTES ============
+
   // POST /api/validate - Validate SAML metadata (web form and API)
   // SECURITY: Processes XML in memory only, never logs or stores raw XML
   app.post("/api/validate", validateLimiter, upload.single("file"), async (req, res) => {
