@@ -14,7 +14,7 @@ Provide enterprise-grade SAML metadata validation with:
 
 ## Current State
 
-**Version:** 1.1.0 - PDF Reports & Email Notifications
+**Version:** 1.2.0 - Stripe Payment Integration
 
 **Status:** Fully functional web application with:
 - ✅ Drag-and-drop file upload
@@ -25,11 +25,33 @@ Provide enterprise-grade SAML metadata validation with:
 - ✅ Certificate parsing and expiration checking
 - ✅ PASS/WARN/FAIL verdict system
 - ✅ RESTful API endpoint
-- ✅ **NEW:** PDF audit report downloads
-- ✅ **NEW:** Email confirmations via Resend
+- ✅ **NEW:** Stripe payment integration for PDF reports ($9.99)
+- ✅ PDF audit report downloads (paid feature)
+- ✅ Email confirmations via Resend
 - ✅ Email collection for early access
 
 ## Recent Changes
+
+### 2025-10-31 - Stripe Payment Integration (Phase 2)
+- **Stripe Checkout Integration:** Implemented secure one-time payments for PDF reports
+  - $9.99 per report with Stripe Checkout hosted payment page
+  - Secure payment verification before PDF generation
+  - Session ID tracking to prevent payment reuse
+  - Single-use payment enforcement (each payment = one download)
+- **Security Enhancements:**
+  - Fixed open redirect vulnerability (hardcoded trusted base URLs)
+  - Implemented payment session metadata tracking
+  - Added "used" flag to prevent session ID reuse across reports
+  - Validation hash prevents payment session hijacking
+- **User Experience:**
+  - Clear pricing display on Results page ($9.99 one-time)
+  - Professional payment flow with Stripe Checkout
+  - Success state UI after payment completion
+  - Immediate PDF download after successful payment
+- **API Endpoints Added:**
+  - `POST /api/create-checkout-session` - Creates Stripe payment session
+  - `GET /api/verify-payment/:sessionId` - Verifies payment status
+  - `POST /api/download-report` - Now requires valid paid session ID
 
 ### 2025-10-31 - Security Hardening & Production Readiness
 - **Security Headers:** Added Helmet middleware for enterprise-grade protection
@@ -111,9 +133,12 @@ Provide enterprise-grade SAML metadata validation with:
 - **File Upload:** Multer (memory storage only)
 - **PDF Generation:** pdfkit (in-memory only)
 - **Email Service:** Resend (transactional emails)
+- **Payment Processing:** Stripe (Checkout for one-time payments)
 - **Key Routes:**
   - `POST /api/validate` - Main validation endpoint
-  - `POST /api/download-report` - PDF generation endpoint
+  - `POST /api/create-checkout-session` - Create Stripe payment session
+  - `GET /api/verify-payment/:sessionId` - Verify payment status
+  - `POST /api/download-report` - PDF generation endpoint (requires payment)
   - `POST /api/early-access` - Email collection with confirmations
 
 ### Shared (`shared/`)

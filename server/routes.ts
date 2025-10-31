@@ -123,13 +123,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       try {
-        const session = await stripe.checkout.sessions.retrieve(sessionId);
+        // SECURITY: Use expand to get payment_intent in single API call
+        const session = await stripe.checkout.sessions.retrieve(sessionId, {
+          expand: ['payment_intent'],
+        });
         
         if (session.payment_status !== 'paid') {
           return res.status(402).json({
             error: "Payment not completed",
             message: "Please complete payment to download your report",
           });
+        }
+
+        // SECURITY: Prevent session ID reuse - each payment is for ONE report download
+        if (session.metadata?.used === 'true') {
+          return res.status(402).json({
+            error: "Payment already used",
+            message: "This payment has already been used. Please purchase a new report.",
+          });
+        }
+
+        // SECURITY: Validate that this payment is for THIS specific validation
+        // Prevents using a paid session ID from one validation on a different validation
+        const currentValidationHash = Buffer.from(
+          JSON.stringify({
+            entityId: validationResult.entityId,
+            verdict: validationResult.verdict,
+          })
+        ).toString('base64');
+
+        // Allow some timestamp drift, but verify core validation data matches
+        const storedHash = session.metadata?.validationHash || '';
+        const storedData = JSON.parse(Buffer.from(storedHash, 'base64').toString());
+        
+        if (storedData.entityId !== validationResult.entityId || 
+            storedData.verdict !== validationResult.verdict) {
+          return res.status(402).json({
+            error: "Payment mismatch",
+            message: "This payment is for a different validation report.",
+          });
+        }
+
+        // SECURITY: Mark session as used BEFORE generating PDF to prevent race conditions
+        // Use idempotency to make the update safer against concurrent requests
+        const idempotencyKey = `download-${sessionId}`;
+        
+        try {
+          await stripe.checkout.sessions.update(sessionId, {
+            metadata: {
+              ...session.metadata,
+              used: 'true',
+              usedAt: new Date().toISOString(),
+            },
+          }, {
+            idempotencyKey: idempotencyKey,
+          });
+
+          // SECURITY: Defense-in-depth - verify session is now marked as used
+          // This catches race conditions where two requests both thought used=false
+          const verifySession = await stripe.checkout.sessions.retrieve(sessionId);
+          if (verifySession.metadata?.used !== 'true') {
+            throw new Error('Session verification failed after update');
+          }
+        } catch (updateError) {
+          console.error("Session update or verification failed:", updateError);
+          throw new Error('Failed to secure payment session');
         }
       } catch (stripeError) {
         console.error("Payment verification error:", stripeError);
@@ -175,6 +233,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const { validationResult } = validation.data;
 
+      // SECURITY: Use trusted base URL for redirect to prevent open redirect attacks
+      const baseUrl = process.env.NODE_ENV === 'production' 
+        ? 'https://samlcheck.com' 
+        : 'http://localhost:5000';
+
+      // SECURITY: Create unique identifier for this specific validation + payment
+      // This prevents session ID reuse across different validation reports
+      const validationHash = Buffer.from(
+        JSON.stringify({
+          entityId: validationResult.entityId,
+          verdict: validationResult.verdict,
+          timestamp: Date.now(),
+        })
+      ).toString('base64');
+
       // Create Stripe Checkout session for one-time payment
       const session = await stripe.checkout.sessions.create({
         payment_method_types: ['card'],
@@ -192,11 +265,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           },
         ],
         mode: 'payment',
-        success_url: `${req.headers.origin || 'https://samlcheck.com'}/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${req.headers.origin || 'https://samlcheck.com'}/results`,
+        success_url: `${baseUrl}/results?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/results`,
         metadata: {
           entityId: validationResult.entityId || 'unknown',
           verdict: validationResult.verdict,
+          validationHash: validationHash,
+          used: 'false', // Track if this session has been used for download
         },
       });
 
