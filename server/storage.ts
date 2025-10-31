@@ -1,10 +1,13 @@
 import {
   users,
   apiKeys,
+  apiKeyUsage,
   type User,
   type UpsertUser,
   type ApiKey,
   type InsertApiKey,
+  type ApiKeyUsage,
+  type InsertApiKeyUsage,
 } from "@shared/schema";
 import { db } from "./db.js";
 import { eq, and, isNull, sql } from "drizzle-orm";
@@ -22,6 +25,10 @@ export interface IStorage {
   getApiKeysByUserId(userId: string): Promise<ApiKey[]>;
   deleteApiKey(id: string, userId: string): Promise<boolean>;
   updateApiKeyUsage(id: string): Promise<void>;
+  
+  // Monthly usage tracking operations
+  getMonthlyUsage(apiKey: string, yearMonth: string): Promise<number>;
+  incrementMonthlyUsage(apiKey: string, yearMonth: string): Promise<number>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -109,6 +116,66 @@ export class DatabaseStorage implements IStorage {
         requestCount: sql`${apiKeys.requestCount} + 1`,
       })
       .where(eq(apiKeys.id, id));
+  }
+
+  // ============ MONTHLY USAGE TRACKING OPERATIONS ============
+
+  async getMonthlyUsage(apiKey: string, yearMonth: string): Promise<number> {
+    // SECURITY: Hash the API key before lookup
+    const keyHash = hashApiKey(apiKey);
+    
+    const [record] = await db
+      .select()
+      .from(apiKeyUsage)
+      .where(and(
+        eq(apiKeyUsage.apiKeyHash, keyHash),
+        eq(apiKeyUsage.yearMonth, yearMonth)
+      ));
+    
+    return record?.usageCount ?? 0;
+  }
+
+  async incrementMonthlyUsage(apiKey: string, yearMonth: string): Promise<number> {
+    // SECURITY: Hash the API key before storage
+    const keyHash = hashApiKey(apiKey);
+    
+    // Try to increment existing record
+    const [existing] = await db
+      .select()
+      .from(apiKeyUsage)
+      .where(and(
+        eq(apiKeyUsage.apiKeyHash, keyHash),
+        eq(apiKeyUsage.yearMonth, yearMonth)
+      ));
+
+    if (existing) {
+      // Increment existing usage
+      const [updated] = await db
+        .update(apiKeyUsage)
+        .set({
+          usageCount: sql`${apiKeyUsage.usageCount} + 1`,
+          updatedAt: new Date(),
+        })
+        .where(and(
+          eq(apiKeyUsage.apiKeyHash, keyHash),
+          eq(apiKeyUsage.yearMonth, yearMonth)
+        ))
+        .returning();
+      
+      return updated.usageCount;
+    } else {
+      // Create new record with count = 1
+      const [newRecord] = await db
+        .insert(apiKeyUsage)
+        .values({
+          apiKeyHash: keyHash,
+          yearMonth,
+          usageCount: 1,
+        })
+        .returning();
+      
+      return newRecord.usageCount;
+    }
   }
 }
 

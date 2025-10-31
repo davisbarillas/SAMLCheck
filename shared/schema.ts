@@ -7,6 +7,7 @@ import {
   timestamp,
   varchar,
   integer,
+  unique,
 } from "drizzle-orm/pg-core";
 
 // SAML Metadata Validation Schemas
@@ -171,6 +172,22 @@ export const apiKeys = pgTable("api_keys", {
 
 export type ApiKey = typeof apiKeys.$inferSelect;
 export type InsertApiKey = typeof apiKeys.$inferInsert;
+
+// API Key Usage table for monthly quota tracking
+export const apiKeyUsage = pgTable("api_key_usage", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  apiKeyHash: varchar("api_key_hash").notNull(), // SHA-256 hash of the API key (never plaintext)
+  yearMonth: varchar("year_month").notNull(), // Format: "YYYY-MM" (e.g., "2025-10")
+  usageCount: integer("usage_count").default(0).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_api_key_usage_lookup").on(table.apiKeyHash, table.yearMonth),
+  unique("unique_api_key_month").on(table.apiKeyHash, table.yearMonth),
+]);
+
+export type ApiKeyUsage = typeof apiKeyUsage.$inferSelect;
+export type InsertApiKeyUsage = typeof apiKeyUsage.$inferInsert;
 
 // API Key schemas
 export const createApiKeySchema = z.object({

@@ -12,6 +12,7 @@ import { generateValidationReportPDF } from "./lib/pdfGenerator.js";
 import type { ValidationResult } from "@shared/schema";
 import { setupAuth, isAuthenticated } from "./replitAuth.js";
 import { storage, generateApiKey, hashApiKey } from "./storage.js";
+import { getApiKeyTier, getTierLimits, getCurrentYearMonth, type ApiTier } from "./tierConfig.js";
 
 // SECURITY: Initialize Stripe with secret key
 if (!process.env.STRIPE_SECRET_KEY) {
@@ -38,13 +39,89 @@ const upload = multer({
 });
 
 // SECURITY: Rate limiters to prevent abuse
-const validateLimiter = rateLimit({
+
+// Anonymous user rate limiter (for web UI without API key)
+const anonymousValidateLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
   max: 10, // Max 10 validation requests per IP per hour
   message: "Too many validation requests. Please try again later.",
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => {
+    // Skip if API key is present (use tier-based limits instead)
+    return !!extractApiKey(req);
+  },
 });
+
+// Tier-based rate limiters for API keys
+const tierRateLimiters: Record<ApiTier, any> = {
+  free: rateLimit({
+    windowMs: 60 * 1000, // 1 minute
+    max: 5, // 5 requests per minute
+    message: { 
+      error: "rate_limit_exceeded",
+      message: "Free tier allows 5 requests per minute. Upgrade at https://samlcheck.com/pricing",
+      tier: "free"
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      const apiKey = extractApiKey(req);
+      const tier = getApiKeyTier(apiKey || '');
+      // For demo keys, use the key itself for per-key limiting
+      // For unknown/invalid keys, use IP to prevent key rotation attacks
+      return tier ? apiKey! : `invalid-${req.ip}`;
+    },
+  }),
+  pro: rateLimit({
+    windowMs: 60 * 1000, // 1 minute
+    max: 20, // 20 requests per minute
+    message: { 
+      error: "rate_limit_exceeded",
+      message: "Pro tier allows 20 requests per minute. Upgrade at https://samlcheck.com/pricing",
+      tier: "pro"
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => extractApiKey(req) || 'unknown',
+  }),
+  team: rateLimit({
+    windowMs: 60 * 1000, // 1 minute
+    max: 100, // 100 requests per minute
+    message: { 
+      error: "rate_limit_exceeded",
+      message: "Team tier allows 100 requests per minute.",
+      tier: "team"
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => extractApiKey(req) || 'unknown',
+  }),
+};
+
+// Middleware: Apply tier-based rate limiting
+const tierBasedRateLimiter = (req: Request, res: Response, next: NextFunction) => {
+  const apiKey = extractApiKey(req);
+  
+  if (!apiKey) {
+    // No API key - let anonymous limiter handle it
+    return next();
+  }
+  
+  // Get tier for this API key
+  const tier = getApiKeyTier(apiKey);
+  
+  if (!tier) {
+    // Unknown/invalid API key or real (non-demo) key without tier
+    // Apply free tier rate limit as fallback to prevent abuse
+    const limiter = tierRateLimiters['free'];
+    return limiter(req, res, next);
+  }
+  
+  // Apply tier-specific rate limiter
+  const limiter = tierRateLimiters[tier];
+  return limiter(req, res, next);
+};
 
 const earlyAccessLimiter = rateLimit({
   windowMs: 60 * 60 * 1000, // 1 hour
@@ -72,9 +149,26 @@ const {
   getCsrfTokenFromRequest: (req: Request) => req.headers["x-csrf-token"] as string, // Get token from header
 });
 
+// Helper: Extract API key from X-API-Key or Authorization: Bearer headers
+function extractApiKey(req: Request): string | undefined {
+  // Check X-API-Key header first
+  const xApiKey = req.headers["x-api-key"] as string;
+  if (xApiKey) {
+    return xApiKey;
+  }
+  
+  // Check Authorization: Bearer header
+  const authHeader = req.headers["authorization"] as string;
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    return authHeader.substring(7); // Remove "Bearer " prefix
+  }
+  
+  return undefined;
+}
+
 // Wrapper middleware: Skip CSRF for API key and JSON requests, enforce for browser form submissions
 const csrfProtection = (req: Request, res: Response, next: NextFunction) => {
-  const apiKey = req.headers["x-api-key"] as string;
+  const apiKey = extractApiKey(req);
   const contentType = req.headers["content-type"] || "";
   
   // Skip CSRF check for API key requests (not vulnerable to CSRF)
@@ -99,11 +193,21 @@ const csrfProtection = (req: Request, res: Response, next: NextFunction) => {
 
 // Middleware: Require either session auth OR API key auth
 const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
-  const apiKey = req.headers["x-api-key"] as string;
+  const apiKey = extractApiKey(req);
 
   // Check for API key authentication first
   if (apiKey) {
     try {
+      // Check if it's a demo key (for testing purposes)
+      const demoTier = getApiKeyTier(apiKey);
+      if (demoTier) {
+        // Demo key is valid - no database lookup needed
+        (req as any).authenticatedViaApiKey = true;
+        (req as any).isDemoKey = true;
+        return next();
+      }
+
+      // Not a demo key - check database
       const hashedKey = hashApiKey(apiKey);
       const keyRecord = await storage.getApiKeyByKey(hashedKey);
 
@@ -114,7 +218,7 @@ const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
         });
       }
 
-      // Update usage stats
+      // Update usage stats for real keys
       await storage.updateApiKeyUsage(keyRecord.id);
 
       // Attach user ID to request for downstream use
@@ -139,17 +243,27 @@ const requireAuth = async (req: Request, res: Response, next: NextFunction) => {
   // No authentication provided at all
   return res.status(401).json({
     error: "Authentication required",
-    message: "Please log in or provide a valid API key (X-API-Key header)"
+    message: "Please log in or provide a valid API key (X-API-Key or Authorization: Bearer header)"
   });
 };
 
 // Middleware: Optional auth - validates API key if provided, but allows anonymous access
 const optionalAuth = async (req: Request, res: Response, next: NextFunction) => {
-  const apiKey = req.headers["x-api-key"] as string;
+  const apiKey = extractApiKey(req);
 
   // If API key provided, it MUST be valid
   if (apiKey) {
     try {
+      // Check if it's a demo key (for testing purposes)
+      const demoTier = getApiKeyTier(apiKey);
+      if (demoTier) {
+        // Demo key is valid - no database lookup needed
+        (req as any).authenticatedViaApiKey = true;
+        (req as any).isDemoKey = true;
+        return next();
+      }
+
+      // Not a demo key - check database
       const hashedKey = hashApiKey(apiKey);
       const keyRecord = await storage.getApiKeyByKey(hashedKey);
 
@@ -160,7 +274,7 @@ const optionalAuth = async (req: Request, res: Response, next: NextFunction) => 
         });
       }
 
-      // Update usage stats
+      // Update usage stats for real keys
       await storage.updateApiKeyUsage(keyRecord.id);
 
       // Attach user ID to request for downstream use
@@ -299,9 +413,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/validate - Validate SAML metadata (web form and API)
   // SECURITY: Processes XML in memory only, never logs or stores raw XML
   // ANONYMOUS: Allows anonymous validation (rate-limited 10/hour per IP)
-  // API ACCESS: If X-API-Key header provided, key must be valid
-  app.post("/api/validate", csrfProtection, optionalAuth, validateLimiter, upload.single("file"), async (req, res) => {
+  // API ACCESS: If X-API-Key header provided, key must be valid with tier-based limits
+  app.post("/api/validate", csrfProtection, anonymousValidateLimiter, tierBasedRateLimiter, optionalAuth, upload.single("file"), async (req, res) => {
     try {
+      // Check monthly quota for API key users
+      const apiKey = extractApiKey(req);
+      let tier: ApiTier | null = null;
+      let usageData: { used: number; limit: number; remaining: number } | undefined;
+
+      if (apiKey) {
+        // Get tier for this API key (demo keys) or use default tier (free) for real keys
+        tier = getApiKeyTier(apiKey) || 'free';
+        
+        const yearMonth = getCurrentYearMonth();
+        const tierLimits = getTierLimits(tier);
+        const currentUsage = await storage.getMonthlyUsage(apiKey, yearMonth);
+
+        // Check if quota exceeded
+        if (currentUsage >= tierLimits.monthlyQuota) {
+          return res.status(200).json({
+            error: "quota_exceeded",
+            message: `You've used all ${tierLimits.monthlyQuota} requests for your ${tier} plan this month. Upgrade at https://samlcheck.com/pricing`,
+            tier,
+            limit: tierLimits.monthlyQuota,
+            used: currentUsage,
+          });
+        }
+
+        // Prepare usage data for response (will be updated after successful validation)
+        usageData = {
+          used: currentUsage,
+          limit: tierLimits.monthlyQuota,
+          remaining: tierLimits.monthlyQuota - currentUsage,
+        };
+      }
+
       let xmlContent: string;
 
       // Get XML from either file upload or text input
@@ -333,8 +479,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // SECURITY: Clear XML from memory immediately after processing
       xmlContent = "";
 
-      // Return validation result (never includes raw XML)
-      return res.json(result);
+      // Increment usage counter for API key users after successful validation
+      if (apiKey) {
+        // Use same tier logic as above
+        const usageTier = getApiKeyTier(apiKey) || 'free';
+        const yearMonth = getCurrentYearMonth();
+        const newUsage = await storage.incrementMonthlyUsage(apiKey, yearMonth);
+        const tierLimits = getTierLimits(usageTier);
+        
+        // Update usage data with new count
+        usageData = {
+          used: newUsage,
+          limit: tierLimits.monthlyQuota,
+          remaining: tierLimits.monthlyQuota - newUsage,
+        };
+        tier = usageTier; // Update tier for response
+      }
+
+      // Return validation result with usage stats (never includes raw XML)
+      return res.json({
+        ...result,
+        ...(usageData && {
+          usage: {
+            tier,
+            used_this_month: usageData.used,
+            limit: usageData.limit,
+            remaining: usageData.remaining,
+          },
+        }),
+      });
       
     } catch (error) {
       console.error("Validation error:", error instanceof Error ? error.message : "Unknown error");
