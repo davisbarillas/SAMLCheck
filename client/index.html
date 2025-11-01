@@ -1,27 +1,86 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <title>SAMLCheck - Secure SAML Metadata Validator</title>
-    <meta name="description" content="Validate SAML 2.0 metadata XML files instantly. Enterprise-grade security validation with certificate checks, ACS endpoint analysis, and zero data storage. Free SAML validator tool." />
-    <meta name="keywords" content="SAML validator, SAML metadata, SSO validation, SAML 2.0, metadata validator, X.509 certificate, ACS endpoint, SAML security" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    
+    <title>SAML Metadata Validator – Free XML Checker | samlcheck.com</title>
+    
+    <meta name="description" content="Upload or paste your SAML metadata XML and instantly validate it. Check entityID, certificates, ACS and SingleSignOnService URLs, NameID formats, and bindings for common IdPs like Okta and Azure AD." />
+    <meta name="keywords" content="SAML validator, SAML metadata, SSO validation, SAML 2.0, metadata validator, X.509 certificate, ACS endpoint, SAML security, certificate expiration, Okta, Azure AD" />
     <link rel="canonical" href="https://www.samlcheck.com/" />
-    <meta name="robots" content="index,follow" />
+    <meta name="robots" content="index, follow" />
     
-    <!-- Open Graph / Facebook -->
+    <!-- Open Graph (Facebook, LinkedIn, etc.) -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://samlcheck.com/" />
-    <meta property="og:title" content="SAMLCheck - Secure SAML Metadata Validator" />
-    <meta property="og:description" content="Validate SAML 2.0 metadata XML files instantly with enterprise-grade security validation. Zero data storage, instant feedback." />
-    <meta property="og:image" content="https://samlcheck.com/og-image.png" />
+    <meta property="og:url" content="https://www.samlcheck.com/" />
+    <meta property="og:site_name" content="samlcheck.com" />
+    <meta property="og:title" content="Free SAML Metadata Validator & XML Compliance Checker" />
+    <meta property="og:description" content="Validate SAML metadata instantly. Catch invalid URLs, expired certificates, or missing bindings before enabling SSO." />
     
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content="https://samlcheck.com/" />
-    <meta property="twitter:title" content="SAMLCheck - Secure SAML Metadata Validator" />
-    <meta property="twitter:description" content="Validate SAML 2.0 metadata XML files instantly with enterprise-grade security validation. Zero data storage, instant feedback." />
-    <meta property="twitter:image" content="https://samlcheck.com/og-image.png" />
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Free SAML Metadata Validator & XML Compliance Checker" />
+    <meta name="twitter:description" content="Paste your SAML metadata XML and verify correctness in seconds. Works with Okta, Azure AD, and other SAML providers." />
+    
+    <!-- Structured Data for Google Rich Results -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebApplication",
+      "name": "samlcheck.com",
+      "url": "https://www.samlcheck.com/",
+      "description": "Instant SAML Metadata Validator. Validate your SAML metadata XML for correctness and compliance before enabling SSO.",
+      "applicationCategory": "DeveloperTool",
+      "operatingSystem": "Any",
+      "creator": {
+        "@type": "Organization",
+        "name": "samlcheck.com"
+      }
+    }
+    </script>
+    
+    <!-- FAQ Schema for Rich Snippets -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Does samlcheck store my SAML metadata?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No, all validation happens in-memory. We never store your metadata files or any sensitive data. Your SAML metadata is processed entirely in-memory and immediately discarded after validation."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What does SAMLCheck validate?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "SAMLCheck validates entityID, AssertionConsumerService URLs, SingleSignOnService endpoints, X.509 certificates and their expiration dates, NameID formats, SAML bindings, and overall XML structure compliance with SAML 2.0 specifications."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does this work with Okta, Azure AD, and other Identity Providers?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. SAMLCheck works with SAML metadata from any Identity Provider including Okta, Azure AD, Google Workspace, OneLogin, Auth0, and custom SAML implementations. It validates standard SAML 2.0 metadata XML."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is SAMLCheck free to use?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes, anonymous users can validate SAML metadata for free (10 validations per hour). We also offer API access with tiered plans: Free (50/month), Pro ($15/month for 1,000/month), and Unlimited ($30/month for 10,000/month)."
+          }
+        }
+      ]
+    }
+    </script>
     
     <link rel="icon" type="image/png" href="/favicon.png" />
   </head>
