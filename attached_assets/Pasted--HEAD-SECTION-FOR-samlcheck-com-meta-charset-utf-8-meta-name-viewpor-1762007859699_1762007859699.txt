@@ -1,0 +1,77 @@
+<!-- ======= HEAD SECTION FOR samlcheck.com ======= -->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<title>Free SAML Response Decoder & SSO Debugger – samlcheck.com</title>
+
+<meta name="description"
+      content="Paste any SAML response and instantly decode, inspect attributes, and troubleshoot SSO issues. Free SAML response viewer for Okta, Azure AD, and other identity providers.">
+
+<meta name="robots" content="index, follow" />
+<link rel="canonical" href="https://www.samlcheck.com/" />
+
+<!-- Open Graph (social / link previews) -->
+<meta property="og:title" content="Free SAML Response Decoder & SSO Debugger" />
+<meta property="og:description" content="Decode and inspect any SAML response instantly. Debug SSO and validate assertions for free." />
+<meta property="og:url" content="https://www.samlcheck.com/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="samlcheck.com" />
+
+<!-- Twitter Card -->
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="Free SAML Response Decoder & SSO Debugger" />
+<meta name="twitter:description" content="View and validate SAML responses instantly. Free online SAML debugging tool." />
+
+<!-- Structured data -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "samlcheck.com",
+  "url": "https://www.samlcheck.com/",
+  "description": "Instantly decode and validate SAML responses online. Free tool for debugging SSO integrations and assertions.",
+  "applicationCategory": "DeveloperTool",
+  "operatingSystem": "Any"
+}
+</script>
+
+<!-- ======= FAQ SECTION (place this under your decoder UI) ======= -->
+<section id="faq">
+  <h2>FAQ</h2>
+
+  <h3>Is my SAML response stored?</h3>
+  <p>We do not store or log the SAML content you paste. The decoding happens locally and is used only for troubleshooting.</p>
+
+  <h3>Does this work with Okta, Azure AD, Google Workspace, etc.?</h3>
+  <p>Yes. You can paste any SAML response or assertion from major identity providers and inspect attributes, issuer, and signature details.</p>
+
+  <h3>What is a SAML response?</h3>
+  <p>A SAML response is an XML document sent by an Identity Provider to a Service Provider during SSO. It includes authentication status and user attributes. You can view and debug it here without writing code.</p>
+</section>
+
+<!-- ======= robots.txt (create /robots.txt file) ======= -->
+User-agent: *
+Allow: /
+
+Sitemap: https://www.samlcheck.com/sitemap.xml
+
+<!-- ======= sitemap.xml (create /sitemap.xml file) ======= -->
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://www.samlcheck.com/</loc>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://www.samlcheck.com/what-is-saml-response</loc>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.samlcheck.com/saml-debugging-guide</loc>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.samlcheck.com/saml-vs-oauth</loc>
+    <priority>0.6</priority>
+  </url>
+</urlset>
