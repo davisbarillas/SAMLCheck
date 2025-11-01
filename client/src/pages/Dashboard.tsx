@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -56,6 +56,10 @@ export default function Dashboard() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [newlyCreatedKey, setNewlyCreatedKey] = useState<string | null>(null);
   const [showKeyDialog, setShowKeyDialog] = useState(false);
+
+  useEffect(() => {
+    document.title = "API Dashboard – Manage Keys & Usage | samlcheck.com";
+  }, []);
 
   // Fetch user's API keys and subscription
   const { data: keysData, isLoading: keysLoading } = useQuery<{
