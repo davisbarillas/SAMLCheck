@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -72,6 +73,10 @@ export default function Pricing() {
   const { user } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+
+  useEffect(() => {
+    document.title = "Pricing Plans – API Access for SAML Validation | samlcheck.com";
+  }, []);
 
   const createCheckoutMutation = useMutation({
     mutationFn: async (tier: 'pro' | 'unlimited') => {
