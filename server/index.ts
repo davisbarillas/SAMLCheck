@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import path from "path";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 
@@ -140,6 +141,26 @@ app.use((req, res, next) => {
 
 (async () => {
   const server = await registerRoutes(app);
+
+  // SEO: Serve robots.txt and sitemap.xml from public directory
+  // This must be registered before Vite's catch-all route
+  const publicPath = path.resolve(import.meta.dirname, "..", "public");
+  
+  app.get("/robots.txt", (_req, res) => {
+    res.sendFile(path.join(publicPath, "robots.txt"), (err) => {
+      if (err) {
+        res.status(404).send("Not found");
+      }
+    });
+  });
+  
+  app.get("/sitemap.xml", (_req, res) => {
+    res.sendFile(path.join(publicPath, "sitemap.xml"), (err) => {
+      if (err) {
+        res.status(404).send("Not found");
+      }
+    });
+  });
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
