@@ -129,6 +129,25 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **Security:** Webhook signature verification, hashed userId storage, subscription status gating
 - **UI:** /pricing page shows tier comparison, Dashboard shows current plan with upgrade/manage CTAs
 
+#### SEO Optimization (November 2025)
+- **Meta Tags (client/index.html):**
+  - **Title:** "SAML Metadata Validator – Free XML Checker | samlcheck.com" (60 chars for optimal CTR)
+  - **Description:** Includes keywords like entityID, certificates, ACS, SingleSignOnService, NameID, Okta, Azure AD
+  - **Open Graph:** Tags for social media sharing (og:title, og:description, og:url, og:site_name)
+  - **Twitter Card:** Tags for better Twitter link previews
+- **Structured Data:**
+  - **WebApplication Schema:** JSON-LD describing the app as a developer tool
+  - **FAQ Schema:** Four common questions for Google rich snippets (data storage, validation features, IdP compatibility, pricing)
+- **Static SEO Files:**
+  - **public/robots.txt:** Allows all crawlers, references sitemap at /sitemap.xml
+  - **public/sitemap.xml:** Lists main pages (/, /pricing, /dashboard) with priorities and changefreq
+  - **Server Routes:** Explicit GET handlers in server/index.ts for /robots.txt and /sitemap.xml (registered before Vite's catch-all to prevent SPA 404)
+- **Dynamic Page Titles:**
+  - **Pricing:** "Pricing Plans – API Access for SAML Validation | samlcheck.com"
+  - **Dashboard:** "API Dashboard – Manage Keys & Usage | samlcheck.com"
+  - **Implementation:** useEffect hooks in respective page components to update document.title
+- **Benefits:** Improved CTR from search results, Google rich snippets (FAQ), better social sharing, proper crawler indexing
+
 ## External Dependencies
 
 - **Payment Processing:** Stripe (Stripe Checkout for one-time payments)
