@@ -34,10 +34,10 @@ export function getSession() {
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: true,
+      secure: process.env.NODE_ENV === 'production',
       maxAge: sessionTtl,
-      // SECURITY: Prevent CSRF attacks by ensuring cookies are only sent for same-site requests
-      sameSite: 'strict',
+      // SECURITY: Allow OAuth redirects while maintaining CSRF protection
+      sameSite: 'lax',
     },
   });
 }
