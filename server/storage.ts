@@ -247,3 +247,20 @@ export function generateApiKey(): string {
 export function hashApiKey(key: string): string {
   return crypto.createHash('sha256').update(key).digest('hex');
 }
+
+// SECURITY: Constant-time comparison to prevent timing attacks
+export function compareApiKeyHash(providedHash: string, storedHash: string): boolean {
+  if (providedHash.length !== storedHash.length) {
+    return false;
+  }
+  
+  try {
+    const providedBuffer = Buffer.from(providedHash, 'hex');
+    const storedBuffer = Buffer.from(storedHash, 'hex');
+    
+    // crypto.timingSafeEqual throws if lengths differ (already checked above)
+    return crypto.timingSafeEqual(providedBuffer, storedBuffer);
+  } catch {
+    return false;
+  }
+}

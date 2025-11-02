@@ -11,7 +11,7 @@ import { sendEarlyAccessConfirmation } from "./lib/resend.js";
 import { generateValidationReportPDF } from "./lib/pdfGenerator.js";
 import type { ValidationResult } from "@shared/schema";
 import { setupAuth, isAuthenticated } from "./replitAuth.js";
-import { storage, generateApiKey, hashApiKey } from "./storage.js";
+import { storage, generateApiKey, hashApiKey, compareApiKeyHash } from "./storage.js";
 import { getApiKeyTier, getTierLimits, getCurrentYearMonth, type ApiTier } from "./tierConfig.js";
 
 // SECURITY: XML entity escaping to prevent XML injection attacks
@@ -22,6 +22,19 @@ function escapeXml(unsafe: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
+}
+
+// SECURITY: Sanitize user input for logging to prevent log injection attacks
+function sanitizeForLog(input: string): string {
+  if (!input) return input;
+  
+  // Remove newlines, carriage returns, and tabs that could be used to inject fake log entries
+  return input
+    .replace(/\r\n/g, ' ')
+    .replace(/\n/g, ' ')
+    .replace(/\r/g, ' ')
+    .replace(/\t/g, ' ')
+    .trim();
 }
 
 // SECURITY: Initialize Stripe with secret key
