@@ -1,0 +1,94 @@
+Prompt for Replit: New Pricing Page
+
+Build a new /pricing page for samlcheck.com that introduces paid API tiers for both the SAML Metadata Validator and SAML Metadata Generator.
+The page should look clean, developer-friendly, and clearly show Free / Developer / Business plans with upgrade CTAs.
+
+Page goals
+
+Clearly describe that one API key covers both /api/validate-metadata and /api/generate-metadata.
+
+Encourage free signups but highlight that paid tiers unlock higher limits, faster responses, and certificate monitoring (coming soon).
+
+Feel like a modern developer SaaS pricing page — minimal, dark-mode, responsive.
+
+Sections to include
+
+1️⃣ Header
+
+Title: “SAMLCheck API Pricing”
+
+Subtitle: “Validate and generate SAML metadata programmatically. One API key, simple plans.”
+
+2️⃣ Pricing tiers
+Show 3 plans in a card layout:
+
+Free
+
+$0 / month
+
+50 API requests / month
+
+Access to both endpoints
+
+No credit card required
+
+CTA: “Get Free API Key”
+
+Developer
+
+$5 / month
+
+5,000 requests / month
+
+Higher limits and faster response
+
+Early access to cert expiry alerts
+
+CTA: “Upgrade to Developer”
+
+Business
+
+$19 / month
+
+25,000 requests / month
+
+All Developer features
+
+Team sharing (same key)
+
+Certificate monitoring (email / Slack)
+
+CTA: “Contact Sales”
+
+Use a highlight style for the Developer plan (most popular).
+
+3️⃣ FAQ Section
+Add 3–5 short Q&A items:
+
+What does the API do? → It validates existing metadata and generates SP metadata XML.
+
+Can I share my key? → Yes, for Business tier.
+
+Do you store data? → No, we don’t store metadata for Free or Developer tiers.
+
+What happens if I exceed my limit? → Returns 429 with upgrade link.
+
+Is monitoring included? → Coming soon for Business users.
+
+4️⃣ Footer
+Add a small footer line:
+samlcheck.com — SAML Metadata Validation, Generation, and Monitoring
+
+Design direction
+
+Background: dark theme (navy or slate)
+
+Accent colors: light blue (#38bdf8) and green (#10b981) for check icons
+
+Font: system UI (Inter or similar)
+
+Mobile-friendly stacked cards
+
+Deliverable
+Responsive /pricing page with the above content and layout.
+No backend changes required — links like “/signup”, “/upgrade”, “/contact” can just be placeholders.
