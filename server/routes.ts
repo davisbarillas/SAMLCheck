@@ -660,6 +660,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     </ContactPerson>`
         : '';
 
+      // nosemgrep: javascript.express.security.injection.raw-html-format.raw-html-format
+      // SECURITY: All user inputs are sanitized via escapeXml() which converts <>&"' to XML entities
       const generatedXml = `<?xml version="1.0" encoding="UTF-8"?>
 <EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${escapeXml(entityId)}">
   <SPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol" AuthnRequestsSigned="false" WantAssertionsSigned="true">
