@@ -488,7 +488,7 @@ export default function Results() {
                         Download a detailed PDF report for sharing with clients or compliance teams
                       </p>
                       <div className="flex items-baseline gap-2">
-                        <span className="text-3xl font-bold">$9.99</span>
+                        <span className="text-3xl font-bold">$2.99</span>
                         <span className="text-sm text-muted-foreground">one-time payment</span>
                       </div>
                       <ul className="mt-3 space-y-1 text-sm text-muted-foreground">

@@ -81,7 +81,7 @@ async function generateSamplePDF() {
   console.log(`\n✅ Sample PDF generated successfully!`);
   console.log(`📁 Saved to: ${outputPath}`);
   console.log(`📦 File size: ${(pdfBuffer.length / 1024).toFixed(2)} KB`);
-  console.log('\n💡 This is exactly what customers receive for $9.99');
+  console.log('\n💡 This is exactly what customers receive for $2.99');
   console.log('   You can download and review it now!\n');
 }
 
