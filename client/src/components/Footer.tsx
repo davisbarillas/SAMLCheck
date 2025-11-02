@@ -14,6 +14,9 @@ export function Footer() {
             <Link href="/what-is-saml-metadata" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-what-is-saml">
               What is SAML Metadata?
             </Link>
+            <Link href="/saml-metadata-validation-guide" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-validation-guide">
+              Validation Guide
+            </Link>
             <Link href="/privacy" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-privacy">
               Privacy & Security
             </Link>
