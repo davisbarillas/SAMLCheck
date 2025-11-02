@@ -50,6 +50,7 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 
 - **Payment Processing:** Stripe (Stripe Checkout)
 - **Email Delivery:** Resend
+- **Analytics:** Google Analytics 4 (GA4) for tracking user behavior, page views, and custom events
 - **XML Parsing:** `fast-xml-parser`
 - **Certificate Validation:** `node-forge`
 - **PDF Generation:** `pdfkit`
@@ -57,3 +58,24 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **UI Components:** `Shadcn UI` (built on Radix UI)
 - **Icons:** `Lucide React`
 - **Styling:** `Tailwind CSS`
+
+## Analytics Tracking
+
+The application uses Google Analytics 4 to track user engagement and conversion events:
+
+### Setup
+- Integration based on `blueprint:javascript_google_analytics`
+- Requires `VITE_GA_MEASUREMENT_ID` secret (optional - app works without it)
+- Automatic page view tracking via `useAnalytics` hook
+- Custom event tracking for key user actions
+
+### Tracked Events
+- **validate_metadata**: SAML validation (via file upload or paste)
+- **generate_metadata**: Metadata generation completion
+- **copy_metadata**: Copy generated metadata to clipboard
+- **download_metadata**: Download generated metadata XML
+- **create_api_key**: New API key creation
+- **delete_api_key**: API key revocation
+- **initiate_pdf_purchase**: Start PDF checkout flow
+- **download_pdf_report**: Complete PDF download
+- **initiate_subscription**: Start subscription upgrade (developer/business tier)
