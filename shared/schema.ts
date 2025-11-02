@@ -210,7 +210,7 @@ export type CreateApiKey = z.infer<typeof createApiKeySchema>;
 export const subscriptions = pgTable("subscriptions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }).unique(),
-  tier: varchar("tier").notNull().default('free'), // 'free' | 'pro' | 'unlimited'
+  tier: varchar("tier").notNull().default('free'), // 'free' | 'developer' | 'business'
   stripeCustomerId: varchar("stripe_customer_id"),
   stripeSubscriptionId: varchar("stripe_subscription_id"),
   status: varchar("status").notNull().default('active'), // 'active' | 'canceled' | 'past_due'
@@ -224,7 +224,7 @@ export type InsertSubscription = typeof subscriptions.$inferInsert;
 
 // Subscription schemas
 export const createSubscriptionCheckoutSchema = z.object({
-  tier: z.enum(['pro', 'unlimited']),
+  tier: z.enum(['developer', 'business']),
 });
 
 export type CreateSubscriptionCheckout = z.infer<typeof createSubscriptionCheckoutSchema>;

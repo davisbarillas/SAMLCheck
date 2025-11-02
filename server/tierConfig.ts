@@ -1,6 +1,6 @@
 // Tier configuration for API access control
 
-export type ApiTier = 'free' | 'pro' | 'unlimited';
+export type ApiTier = 'free' | 'developer' | 'business';
 
 export interface TierConfig {
   monthlyQuota: number;
@@ -15,23 +15,23 @@ export const TIER_LIMITS: Record<ApiTier, TierConfig> = {
     requestsPerMinute: 5, // 300 per hour max
     pricePerMonth: 0,
   },
-  pro: {
-    monthlyQuota: 1000,
+  developer: {
+    monthlyQuota: 5000,
     requestsPerMinute: 20, // 1200 per hour max
-    pricePerMonth: 15,
+    pricePerMonth: 5,
   },
-  unlimited: {
+  business: {
     monthlyQuota: 10000,
     requestsPerMinute: 100, // 6000 per hour max
-    pricePerMonth: 30,
+    pricePerMonth: 15,
   },
 };
 
 // Hardcoded demo API keys with tier mappings for testing
 export const DEMO_API_KEYS: Record<string, ApiTier> = {
   'demo-free': 'free',
-  'demo-pro': 'pro',
-  'demo-unlimited': 'unlimited',
+  'demo-developer': 'developer',
+  'demo-business': 'business',
 };
 
 // Helper: Get tier for an API key

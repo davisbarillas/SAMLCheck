@@ -847,7 +847,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 name: 'SAML Metadata Audit Report',
                 description: 'Professional PDF audit report for your SAML metadata validation',
               },
-              unit_amount: 999, // $9.99 in cents
+              unit_amount: 299, // $2.99 in cents
             },
             quantity: 1,
           },
@@ -977,7 +977,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!validation.success) {
         return res.status(400).json({
           error: "Invalid request",
-          message: "Please provide a valid tier (pro or unlimited)",
+          message: "Please provide a valid tier (developer or business)",
         });
       }
 
@@ -989,8 +989,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         : 'http://localhost:5000';
 
       // Determine price amount based on tier
-      const priceAmount = tier === 'pro' ? 1500 : 3000; // $15 or $30 in cents
-      const tierName = tier === 'pro' ? 'Pro' : 'Unlimited';
+      const priceAmount = tier === 'developer' ? 500 : 1500; // $5 or $15 in cents
+      const tierName = tier === 'developer' ? 'Developer' : 'Business';
 
       // Create Stripe Checkout session for subscription
       const session = await stripe.checkout.sessions.create({
