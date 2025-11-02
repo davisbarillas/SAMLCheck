@@ -103,6 +103,15 @@ export const validateRequestSchema = z.object({
   xml: z.string().min(1, "XML content is required"),
 });
 
+export const generateMetadataRequestSchema = z.object({
+  entityId: z.string().min(1, "EntityID is required"),
+  acsUrl: z.string().min(1, "ACS URL is required"),
+  certificate: z.string().min(1, "X.509 Certificate is required"),
+  nameIdFormat: z.string().min(1, "NameID Format is required"),
+  binding: z.string().min(1, "Binding is required"),
+  contactEmail: z.string().optional(),
+});
+
 export const emailSubmissionSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
 });
@@ -127,6 +136,7 @@ export type MetadataSummary = z.infer<typeof metadataSummarySchema>;
 export type ReportPayload = z.infer<typeof reportPayloadSchema>;
 export type ValidationResult = z.infer<typeof validationResultSchema>;
 export type ValidateRequest = z.infer<typeof validateRequestSchema>;
+export type GenerateMetadataRequest = z.infer<typeof generateMetadataRequestSchema>;
 export type EmailSubmission = z.infer<typeof emailSubmissionSchema>;
 export type CreateCheckoutSession = z.infer<typeof createCheckoutSessionSchema>;
 export type VerifyPayment = z.infer<typeof verifyPaymentSchema>;

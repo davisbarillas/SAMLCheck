@@ -6,7 +6,7 @@ import validator from "validator";
 import Stripe from "stripe";
 import { doubleCsrf } from "csrf-csrf";
 import { analyzeMetadata } from "./xmlValidator.js";
-import { validateRequestSchema, emailSubmissionSchema, createCheckoutSessionSchema, verifyPaymentSchema, createApiKeySchema, createSubscriptionCheckoutSchema } from "@shared/schema";
+import { validateRequestSchema, generateMetadataRequestSchema, emailSubmissionSchema, createCheckoutSessionSchema, verifyPaymentSchema, createApiKeySchema, createSubscriptionCheckoutSchema } from "@shared/schema";
 import { sendEarlyAccessConfirmation } from "./lib/resend.js";
 import { generateValidationReportPDF } from "./lib/pdfGenerator.js";
 import type { ValidationResult } from "@shared/schema";
@@ -572,6 +572,118 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(500).json({
         error: "Validation failed",
         message: "An error occurred while processing your request",
+      });
+    }
+  });
+
+  // POST /api/generate-metadata - Generate SAML metadata XML (API only)
+  // SECURITY: No file storage, generates XML in-memory and returns immediately
+  // API ACCESS: Requires valid API key with tier-based rate limits
+  // BILLING: Shares same quota as /api/validate
+  app.post("/api/generate-metadata", csrfProtection, tierBasedRateLimiter, optionalAuth, async (req, res) => {
+    try {
+      // Validate request body
+      const validation = generateMetadataRequestSchema.safeParse(req.body);
+      if (!validation.success) {
+        return res.status(400).json({
+          error: "invalid_request",
+          message: "Invalid request parameters",
+          details: validation.error.errors,
+        });
+      }
+
+      const { entityId, acsUrl, certificate, nameIdFormat, binding, contactEmail } = validation.data;
+
+      // Check monthly quota for API key users (required for this endpoint)
+      const apiKey = extractApiKey(req);
+      
+      if (!apiKey) {
+        return res.status(401).json({
+          error: "api_key_required",
+          message: "This endpoint requires an API key. Get one at https://samlcheck.com/dashboard",
+        });
+      }
+
+      // Get tier for this API key
+      let tier = getApiKeyTier(apiKey) || 'free';
+      
+      // For non-demo keys, check database for user's subscription tier
+      if (!getApiKeyTier(apiKey)) {
+        try {
+          const hashedKey = hashApiKey(apiKey);
+          const keyRecord = await storage.getApiKeyByKey(hashedKey);
+          
+          if (keyRecord) {
+            tier = await getUserTier(keyRecord.userId);
+          }
+        } catch (error) {
+          console.error('Error fetching tier:', error);
+        }
+      }
+
+      const yearMonth = getCurrentYearMonth();
+      const tierLimits = getTierLimits(tier);
+      const currentUsage = await storage.getMonthlyUsage(apiKey, yearMonth);
+
+      // Check if quota exceeded
+      if (currentUsage >= tierLimits.monthlyQuota) {
+        return res.status(429).json({
+          error: "rate_limit_exceeded",
+          message: `You've used all ${tierLimits.monthlyQuota} requests for your ${tier} plan this month. Upgrade at https://samlcheck.com/pricing`,
+          tier,
+          limit: tierLimits.monthlyQuota,
+          used: currentUsage,
+        });
+      }
+
+      // Generate SAML metadata XML
+      const certContent = certificate
+        .replace(/-----BEGIN CERTIFICATE-----/g, '')
+        .replace(/-----END CERTIFICATE-----/g, '')
+        .replace(/\s+/g, '');
+
+      const contactPerson = contactEmail?.trim()
+        ? `
+    <ContactPerson contactType="technical">
+      <EmailAddress>${contactEmail}</EmailAddress>
+    </ContactPerson>`
+        : '';
+
+      const generatedXml = `<?xml version="1.0" encoding="UTF-8"?>
+<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${entityId}">
+  <SPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol" AuthnRequestsSigned="false" WantAssertionsSigned="true">
+    <KeyDescriptor use="signing">
+      <KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#">
+        <X509Data>
+          <X509Certificate>${certContent}</X509Certificate>
+        </X509Data>
+      </KeyInfo>
+    </KeyDescriptor>
+    <NameIDFormat>${nameIdFormat}</NameIDFormat>
+    <AssertionConsumerService Binding="${binding}" Location="${acsUrl}" index="1" isDefault="true"/>
+  </SPSSODescriptor>${contactPerson}
+</EntityDescriptor>`;
+
+      // Increment usage counter after successful generation
+      const newUsage = await storage.incrementMonthlyUsage(apiKey, yearMonth);
+      
+      // Return generated XML with usage stats
+      return res.json({
+        status: "success",
+        generated_xml: generatedXml,
+        usage: {
+          tier,
+          used_this_month: newUsage,
+          limit: tierLimits.monthlyQuota,
+          remaining: tierLimits.monthlyQuota - newUsage,
+        },
+      });
+
+    } catch (error) {
+      console.error("Metadata generation error:", error instanceof Error ? error.message : "Unknown error");
+      return res.status(500).json({
+        error: "generation_failed",
+        message: "An error occurred while generating metadata",
       });
     }
   });
