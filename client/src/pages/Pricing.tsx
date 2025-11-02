@@ -11,13 +11,14 @@ import { useLocation } from "wouter";
 
 interface PricingTier {
   name: string;
-  tier: 'free' | 'pro' | 'unlimited';
+  tier: 'free' | 'developer' | 'business';
   price: number;
   description: string;
   features: string[];
   quota: string;
   rateLimit: string;
   recommended?: boolean;
+  cta: string;
 }
 
 const pricingTiers: PricingTier[] = [
@@ -28,43 +29,46 @@ const pricingTiers: PricingTier[] = [
     description: "Perfect for getting started",
     quota: "50 requests/month",
     rateLimit: "5 requests/minute",
+    cta: "Get Free API Key",
     features: [
+      "Access to both endpoints",
       "SAML metadata validation",
+      "SAML metadata generation",
       "Certificate expiration checks",
-      "Security findings & warnings",
-      "API access with key",
-      "Entity ID validation",
+      "No credit card required",
     ],
   },
   {
-    name: "Pro",
-    tier: "pro",
-    price: 15,
-    description: "For professional teams",
-    quota: "1,000 requests/month",
+    name: "Developer",
+    tier: "developer",
+    price: 5,
+    description: "For individual developers",
+    quota: "5,000 requests/month",
     rateLimit: "20 requests/minute",
     recommended: true,
+    cta: "Upgrade to Developer",
     features: [
-      "SAML metadata validation",
-      "Certificate expiration checks",
-      "Security findings & warnings",
-      "API access with key",
-      "Entity ID validation",
+      "Access to both endpoints",
+      "5,000 API requests/month",
+      "Higher limits & faster responses",
+      "Certificate expiration monitoring",
+      "Email support",
     ],
   },
   {
-    name: "Unlimited",
-    tier: "unlimited",
-    price: 30,
-    description: "For large-scale operations",
+    name: "Business",
+    tier: "business",
+    price: 15,
+    description: "For teams and organizations",
     quota: "10,000 requests/month",
     rateLimit: "100 requests/minute",
+    cta: "Upgrade to Business",
     features: [
-      "SAML metadata validation",
-      "Certificate expiration checks",
-      "Security findings & warnings",
-      "API access with key",
-      "Entity ID validation",
+      "Access to both endpoints",
+      "10,000 API requests/month",
+      "All Developer features",
+      "Team key sharing",
+      "Priority support",
     ],
   },
 ];
@@ -79,7 +83,7 @@ export default function Pricing() {
   }, []);
 
   const createCheckoutMutation = useMutation({
-    mutationFn: async (tier: 'pro' | 'unlimited') => {
+    mutationFn: async (tier: 'developer' | 'business') => {
       const response = await fetch('/api/create-subscription-checkout', {
         method: 'POST',
         headers: {
@@ -108,7 +112,7 @@ export default function Pricing() {
     },
   });
 
-  const handleUpgrade = (tier: 'free' | 'pro' | 'unlimited') => {
+  const handleUpgrade = (tier: 'free' | 'developer' | 'business') => {
     if (!user) {
       toast({
         title: "Sign in required",
@@ -129,16 +133,18 @@ export default function Pricing() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 py-16 md:py-24">
+        {/* Header */}
         <div className="text-center mb-16">
           <h1 className="text-4xl md:text-5xl font-bold tracking-tight mb-4">
-            Simple, Transparent Pricing
+            SAMLCheck API Pricing
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto">
-            Choose the plan that fits your security validation needs. All plans include core validation features.
+            Validate and generate SAML metadata programmatically. One API key, simple plans.
           </p>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+        {/* Pricing Tiers */}
+        <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto mb-24">
           {pricingTiers.map((tier) => (
             <Card
               key={tier.tier}
@@ -150,7 +156,7 @@ export default function Pricing() {
                   <CardTitle className="text-2xl">{tier.name}</CardTitle>
                   {tier.recommended && (
                     <Badge variant="default" data-testid="badge-recommended">
-                      Recommended
+                      Most Popular
                     </Badge>
                   )}
                 </div>
@@ -190,22 +196,60 @@ export default function Pricing() {
                   disabled={createCheckoutMutation.isPending}
                   data-testid={`button-upgrade-${tier.tier}`}
                 >
-                  {tier.price === 0 ? "Get Started" : "Upgrade"}
+                  {tier.cta}
                 </Button>
               </CardFooter>
             </Card>
           ))}
         </div>
 
-        <div className="mt-16 text-center space-y-2">
+        {/* FAQ Section */}
+        <div className="max-w-3xl mx-auto mb-16">
+          <h2 className="text-3xl font-bold text-center mb-12">Frequently Asked Questions</h2>
+          <div className="space-y-8">
+            <div>
+              <h3 className="text-lg font-semibold mb-2">What does the API do?</h3>
+              <p className="text-muted-foreground">
+                Our API provides two endpoints: <code className="px-2 py-1 bg-muted rounded text-sm">/api/validate</code> validates existing SAML metadata XML files and <code className="px-2 py-1 bg-muted rounded text-sm">/api/generate-metadata</code> generates new SP metadata XML. Both endpoints count toward the same monthly quota.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold mb-2">Can I share my API key?</h3>
+              <p className="text-muted-foreground">
+                Free and Developer tiers are intended for individual use. Business tier supports team key sharing across your organization.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold mb-2">Do you store my metadata?</h3>
+              <p className="text-muted-foreground">
+                No. All metadata processing happens entirely in-memory. We never store your SAML XML or validation data — only usage statistics for billing purposes.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold mb-2">What happens if I exceed my limit?</h3>
+              <p className="text-muted-foreground">
+                The API will return a 429 status code with an upgrade link. Your requests won't be processed until the next billing cycle or you upgrade to a higher tier.
+              </p>
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold mb-2">Is certificate monitoring included?</h3>
+              <p className="text-muted-foreground">
+                Certificate expiration monitoring is coming soon for Developer and Business users. You'll receive email alerts before your SAML certificates expire.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="text-center space-y-2 border-t pt-8">
           <p className="text-sm text-muted-foreground">
             All plans include secure in-memory processing, zero data storage, and enterprise-grade security.
           </p>
           <p className="text-sm text-muted-foreground">
             Sign in with <span className="font-medium">Google</span>, <span className="font-medium">GitHub</span>, or other providers to get started.
           </p>
-          <p className="text-sm text-muted-foreground">
-            Need custom limits? <a href="mailto:support@samlcheck.com" className="text-primary hover:underline">Contact us</a>
+          <p className="text-sm text-muted-foreground font-medium">
+            samlcheck.com — SAML Metadata Validation, Generation, and Monitoring
           </p>
         </div>
       </div>

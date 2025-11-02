@@ -73,25 +73,25 @@ const tierRateLimiters: Record<ApiTier, any> = {
       return tier ? apiKey! : `invalid-${ipKeyGenerator(req.ip || 'unknown')}`;
     },
   }),
-  pro: rateLimit({
+  developer: rateLimit({
     windowMs: 60 * 1000, // 1 minute
     max: 20, // 20 requests per minute
     message: { 
       error: "rate_limit_exceeded",
-      message: "Pro tier allows 20 requests per minute. Upgrade at https://samlcheck.com/pricing",
-      tier: "pro"
+      message: "Developer tier allows 20 requests per minute. Upgrade at https://samlcheck.com/pricing",
+      tier: "developer"
     },
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => extractApiKey(req) || ipKeyGenerator(req.ip || 'unknown'),
   }),
-  unlimited: rateLimit({
+  business: rateLimit({
     windowMs: 60 * 1000, // 1 minute
     max: 100, // 100 requests per minute
     message: { 
       error: "rate_limit_exceeded",
-      message: "Unlimited tier allows 100 requests per minute.",
-      tier: "unlimited"
+      message: "Business tier allows 100 requests per minute.",
+      tier: "business"
     },
     standardHeaders: true,
     legacyHeaders: false,

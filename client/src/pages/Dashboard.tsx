@@ -32,7 +32,7 @@ interface ApiKeyData {
   createdAt: string;
   lastUsedAt: string | null;
   requestCount: number;
-  tier: 'free' | 'pro' | 'unlimited';
+  tier: 'free' | 'developer' | 'business';
   usage: {
     used: number;
     limit: number;
@@ -65,7 +65,7 @@ export default function Dashboard() {
   const { data: keysData, isLoading: keysLoading } = useQuery<{
     keys: ApiKeyData[];
     subscription: {
-      tier: 'free' | 'pro' | 'unlimited';
+      tier: 'free' | 'developer' | 'business';
       status: string;
       currentPeriodEnd: string | null;
     };
@@ -178,8 +178,8 @@ export default function Dashboard() {
   const currentTier = subscription?.tier || 'free';
   const tierConfig = {
     free: { name: 'Free', quota: '50', rate: '5', price: '$0' },
-    pro: { name: 'Pro', quota: '1,000', rate: '20', price: '$15' },
-    unlimited: { name: 'Unlimited', quota: '10,000', rate: '100', price: '$30' },
+    developer: { name: 'Developer', quota: '5,000', rate: '20', price: '$5' },
+    business: { name: 'Business', quota: '10,000', rate: '100', price: '$15' },
   };
   const currentTierInfo = tierConfig[currentTier];
 
@@ -217,7 +217,7 @@ export default function Dashboard() {
                 </div>
                 <div className="flex items-center gap-3 mt-2">
                   <Badge 
-                    variant={currentTier === 'unlimited' ? 'default' : currentTier === 'pro' ? 'secondary' : 'outline'}
+                    variant={currentTier === 'business' ? 'default' : currentTier === 'developer' ? 'secondary' : 'outline'}
                     className="text-base px-3 py-1"
                     data-testid="badge-current-tier"
                   >
@@ -286,7 +286,7 @@ export default function Dashboard() {
                             <Key className="h-4 w-4 text-muted-foreground" />
                             <span className="font-medium">{key.name}</span>
                             <Badge 
-                              variant={key.tier === 'unlimited' ? 'default' : key.tier === 'pro' ? 'secondary' : 'outline'}
+                              variant={key.tier === 'business' ? 'default' : key.tier === 'developer' ? 'secondary' : 'outline'}
                               data-testid={`badge-tier-${key.id}`}
                             >
                               {key.tier.toUpperCase()}
