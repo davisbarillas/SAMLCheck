@@ -30,7 +30,7 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 
 ### Feature Specifications
 - **Anonymous Validation:** Allows validation without an account (rate-limited).
-- **API Access:** Programmatic validation via API keys with tiered plans (Free, Developer, Business), monthly quotas, and rate limiting. Includes real-time usage tracking and secure API key handling.
+- **API Access:** Programmatic validation and metadata generation via API keys with tiered plans (Free, Developer, Business), monthly quotas, and rate limiting. Includes real-time usage tracking, secure API key handling, and comprehensive API documentation on dashboard showing both `/api/validate` and `/api/generate-metadata` endpoints. Home page features API access callout to promote discovery of programmatic capabilities.
 - **Stripe Subscriptions:** Supports monthly subscription tiers with Stripe Checkout for payment and webhook integration for automatic tier updates.
 - **Validation Features:** Drag-and-drop/paste XML input, secure XML parsing (XXE protection), entity ID extraction, ACS endpoint validation, certificate parsing, expiration checking, and a PASS/WARN/FAIL verdict system.
 - **Reporting:** PDF audit report generation (paid one-time) with email confirmations.
