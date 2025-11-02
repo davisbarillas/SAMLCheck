@@ -50,9 +50,9 @@ const pricingTiers: PricingTier[] = [
     features: [
       "Access to both endpoints",
       "5,000 API requests/month",
-      "Higher limits & faster responses",
+      "20 requests per minute",
       "Certificate expiration monitoring",
-      "Email support",
+      "Standard support",
     ],
   },
   {
@@ -66,8 +66,8 @@ const pricingTiers: PricingTier[] = [
     features: [
       "Access to both endpoints",
       "10,000 API requests/month",
+      "100 requests per minute",
       "All Developer features",
-      "Team key sharing",
       "Priority support",
     ],
   },
@@ -216,7 +216,7 @@ export default function Pricing() {
             <div>
               <h3 className="text-lg font-semibold mb-2">Can I share my API key?</h3>
               <p className="text-muted-foreground">
-                Free and Developer tiers are intended for individual use. Business tier supports team key sharing across your organization.
+                API keys are intended for individual use. If you need to share access with your team, each team member should create their own account. Multi-user team features are planned for future releases.
               </p>
             </div>
             <div>
