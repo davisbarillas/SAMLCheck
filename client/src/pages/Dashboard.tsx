@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { trackEvent } from "@/lib/analytics";
 
 interface ApiKeyData {
   id: string;
@@ -94,6 +95,7 @@ export default function Dashboard() {
         });
         return;
       }
+      trackEvent('create_api_key', 'api', 'new_key_generated');
       setIsCreateDialogOpen(false);
       setNewKeyName("");
       setNewlyCreatedKey(data.key);
@@ -121,6 +123,7 @@ export default function Dashboard() {
       return res.json();
     },
     onSuccess: () => {
+      trackEvent('delete_api_key', 'api', 'key_revoked');
       queryClient.invalidateQueries({ queryKey: ["/api/keys"] });
       toast({
         title: "API Key Revoked",

@@ -8,6 +8,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { useLocation } from "wouter";
+import { trackEvent } from "@/lib/analytics";
 
 interface PricingTier {
   name: string;
@@ -100,7 +101,8 @@ export default function Pricing() {
       
       return response.json() as Promise<{ url: string }>;
     },
-    onSuccess: (data) => {
+    onSuccess: (data, tier) => {
+      trackEvent('initiate_subscription', 'subscription', `upgrade_to_${tier}`);
       window.location.href = data.url;
     },
     onError: (error: Error) => {

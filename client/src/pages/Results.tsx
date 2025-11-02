@@ -25,6 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import type { ValidationResult } from "@shared/schema";
+import { trackEvent } from "@/lib/analytics";
 
 export default function Results() {
   const [, setLocation] = useLocation();
@@ -67,6 +68,8 @@ export default function Results() {
       }
 
       const data = await response.json();
+      
+      trackEvent('initiate_pdf_purchase', 'pdf', 'stripe_checkout');
       
       // Redirect to Stripe Checkout
       window.location.href = data.url;
@@ -114,6 +117,7 @@ export default function Results() {
       window.URL.revokeObjectURL(url);
     },
     onSuccess: () => {
+      trackEvent('download_pdf_report', 'pdf', 'completed_download');
       toast({
         title: "PDF Downloaded",
         description: "Your validation report has been downloaded successfully.",

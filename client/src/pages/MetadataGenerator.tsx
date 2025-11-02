@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Copy, Download, CheckCircle2, Mail } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 
 interface MetadataFormData {
   entityId: string;
@@ -105,6 +106,8 @@ export default function MetadataGenerator() {
     const xml = generateMetadata(formData);
     setGeneratedXml(xml);
     
+    trackEvent('generate_metadata', 'generator', 'metadata_created');
+    
     toast({
       title: "Metadata Generated",
       description: "Your SAML metadata XML is ready",
@@ -114,6 +117,7 @@ export default function MetadataGenerator() {
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(generatedXml);
+      trackEvent('copy_metadata', 'generator', 'copy_to_clipboard');
       toast({
         title: "Copied to clipboard",
         description: "XML metadata has been copied",
@@ -137,6 +141,8 @@ export default function MetadataGenerator() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
+    
+    trackEvent('download_metadata', 'generator', 'download_xml');
     
     toast({
       title: "Downloaded",

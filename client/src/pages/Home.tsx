@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import type { ValidationResult } from "@shared/schema";
+import { trackEvent } from "@/lib/analytics";
 
 export default function Home() {
   const [, setLocation] = useLocation();
@@ -133,6 +134,7 @@ export default function Home() {
       throw new Error("No content to validate");
     },
     onSuccess: (result) => {
+      trackEvent('validate_metadata', 'validation', activeTab === 'upload' ? 'file_upload' : 'paste_xml');
       sessionStorage.setItem("validationResult", JSON.stringify(result));
       setLocation("/results");
     },
