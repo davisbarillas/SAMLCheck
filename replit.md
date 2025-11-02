@@ -21,7 +21,7 @@
 ## System Architecture
 
 ### UI/UX Decisions
-The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI components styled with Tailwind CSS for an enterprise SaaS aesthetic. The design prioritizes a professional, clean, and security-focused user experience with color-coded verdicts and monospace fonts for technical data. Key pages include `/` for upload, `/results` for validation display, and `/dashboard` for API key management and usage tracking.
+The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI components styled with Tailwind CSS for an enterprise SaaS aesthetic. The design prioritizes a professional, clean, and security-focused user experience with color-coded verdicts and monospace fonts for technical data. Key pages include `/` for upload, `/results` for validation display, `/dashboard` for API key management and usage tracking, `/pricing` for subscription tiers, and `/support` for contact information and FAQs.
 
 ### Technical Implementations
 - **Frontend:** React 18, TypeScript, Tailwind CSS, Shadcn UI, React Query (TanStack Query v5), Wouter.
