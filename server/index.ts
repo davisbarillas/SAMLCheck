@@ -162,15 +162,6 @@ app.use((req, res, next) => {
     });
   });
 
-  // Educational content page
-  app.get("/what-is-saml-metadata", (_req, res) => {
-    res.sendFile(path.join(publicPath, "what-is-saml-metadata.html"), (err) => {
-      if (err) {
-        res.status(404).send("Not found");
-      }
-    });
-  });
-
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
