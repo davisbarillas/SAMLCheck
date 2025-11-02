@@ -10,6 +10,29 @@ const app = express();
 // SECURITY: Trust proxy headers (required for HTTPS detection behind reverse proxy)
 app.set('trust proxy', 1);
 
+// SECURITY: Validate redirect URLs to prevent open redirect attacks
+function isValidRedirectPath(url: string): boolean {
+  // Reject URLs that could be used for open redirects
+  if (!url || url.length === 0) return true; // Root path is safe
+  
+  // Reject protocol-relative URLs (//evil.com)
+  if (url.startsWith('//')) return false;
+  
+  // Reject URLs with @ symbol (https://example.com@evil.com)
+  if (url.includes('@')) return false;
+  
+  // Reject URLs with protocol schemes (http://, https://, javascript:, etc)
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) return false;
+  
+  // Reject URLs with backslashes (could be used for bypass attempts)
+  if (url.includes('\\')) return false;
+  
+  // Only allow paths that start with /
+  if (!url.startsWith('/')) return false;
+  
+  return true;
+}
+
 // SECURITY: Force HTTPS in production (allows HTTP in development for local testing)
 if (process.env.NODE_ENV === "production") {
   app.use((req, res, next) => {
@@ -19,6 +42,10 @@ if (process.env.NODE_ENV === "production") {
       const allowedHosts = ['samlcheck.com', 'www.samlcheck.com'];
       
       if (host && allowedHosts.includes(host)) {
+        // SECURITY: Validate the URL path before redirecting
+        if (!isValidRedirectPath(req.url)) {
+          return res.status(400).send('Invalid redirect path');
+        }
         return res.redirect(301, `https://${host}${req.url}`);
       }
       // If host is not in allowlist, reject the request
