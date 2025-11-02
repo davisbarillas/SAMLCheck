@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+
+  <title>Common SAML Metadata Errors (and How to Fix Them) | samlcheck.com</title>
+
+  <meta name="description"
+        content="Getting SSO errors? See the most common SAML metadata XML problems, why they happen, and exactly how to fix them — including ACS URL issues, expired certificates, and missing NameID formats.">
+
+  <link rel="canonical" href="https://www.samlcheck.com/common-saml-metadata-errors"/>
+
+  <meta property="og:title" content="Common SAML Metadata Errors (and How to Fix Them)"/>
+  <meta property="og:description"
+        content="Invalid ACS URL, expired cert, NameIDFormat missing, or metadata won't parse? Here's what those SAML metadata errors mean and how to fix them fast."/>
+  <meta property="og:type" content="article"/>
+  <meta property="og:url" content="https://www.samlcheck.com/common-saml-metadata-errors"/>
+  <meta property="og:site_name" content="samlcheck.com"/>
+
+  <meta name="twitter:card" content="summary"/>
+  <meta name="twitter:title" content="Common SAML Metadata Errors (and How to Fix Them)"/>
+  <meta name="twitter:description"
+        content="Troubleshoot SAML metadata issues before you enable SSO. Learn fixes for ACS URL mismatch, cert problems, NameIDFormat, and more."/>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Common SAML Metadata Errors (and How to Fix Them)",
+    "about": "SAML metadata errors, SSO troubleshooting, certificate issues, ACS URL mismatch",
+    "description": "A practical guide to the most common SAML metadata XML errors: invalid ACS URL, missing NameIDFormat, expired X509 certificate, wrong entityID, and malformed XML.",
+    "author": {
+      "@type": "Organization",
+      "name": "samlcheck.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "samlcheck.com"
+    },
+    "mainEntityOfPage": "https://www.samlcheck.com/common-saml-metadata-errors",
+    "url": "https://www.samlcheck.com/common-saml-metadata-errors"
+  }
+  </script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Inter", Roboto, sans-serif;
+      max-width: 800px;
+      margin: 2rem auto;
+      padding: 0 1rem 4rem;
+      line-height: 1.55;
+      color: #1a1a1a;
+    }
+    h1, h2, h3 {
+      color: #111;
+      line-height: 1.2;
+      font-weight: 600;
+    }
+    h1 { font-size: 1.9rem; margin-bottom: 0.75rem; }
+    h2 { font-size: 1.25rem; margin-top: 2rem; margin-bottom: 0.5rem; }
+    h3 { font-size: 1rem; margin-top: 1.25rem; margin-bottom: 0.5rem; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+      font-size: 0.9rem;
+      background: #f5f5f5;
+      padding: 0.15rem 0.35rem;
+      border-radius: 4px;
+    }
+    pre {
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      padding: 1rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      box-shadow: 0 20px 35px -10px rgba(15,23,42,0.6);
+    }
+    a {
+      color: #2563eb;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .cta-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1rem 1rem 0.5rem;
+      margin-top: 2rem;
+    }
+    .cta-box h3 {
+      margin-top: 0;
+    }
+    .inline-list {
+      margin: 0.5rem 0 1rem;
+      padding-left: 1.25rem;
+    }
+    .inline-list li {
+      margin-bottom: 0.4rem;
+    }
+    footer {
+      margin-top: 4rem;
+      font-size: 0.8rem;
+      color: #6b7280;
+      text-align: center;
+    }
+    .err-block {
+      border-left: 4px solid #dc2626;
+      background: #fef2f2;
+      color: #450a0a;
+      padding: 1rem 1rem .75rem;
+      border-radius: 4px;
+      margin: 2rem 0 1rem;
+      font-size: .9rem;
+      line-height: 1.4;
+    }
+    .fix-block {
+      border-left: 4px solid #16a34a;
+      background: #ecfdf5;
+      color: #052e16;
+      padding: .75rem 1rem .75rem;
+      border-radius: 4px;
+      margin: .5rem 0 1.5rem;
+      font-size: .9rem;
+      line-height: 1.4;
+    }
+    .checklist {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1rem 1rem 0.5rem;
+      margin-top: 2rem;
+    }
+    .checklist h3 {
+      margin-top: 0;
+    }
+    .checklist ul {
+      padding-left: 1.25rem;
+      margin-top: .5rem;
+    }
+    .checklist ul li {
+      margin-bottom: .4rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>Common SAML Metadata Errors (and How to Fix Them)</h1>
+
+  <p>
+    SSO breaks for boring reasons.
+    A missing attribute in your SAML metadata.
+    A typo in an ACS URL.
+    A certificate that quietly expired six months ago.
+  </p>
+
+  <p>
+    The good news: most SAML metadata errors are fixable in minutes once you know what you're looking at.
+    This page walks through the most common problems, what they actually mean,
+    and how to fix them without tearing apart your entire SSO setup.
+  </p>
+
+  <div class="cta-box">
+    <h3>Quick option: validate before guessing</h3>
+    <p>
+      Instead of trying to visually diff XML,
+      paste your file into the
+      <a href="/">SAML Metadata Validator</a>
+      on samlcheck.com.
+      It will highlight issues like bad AssertionConsumerService URLs,
+      missing <code>NameIDFormat</code>,
+      or expired certificates — instantly.
+    </p>
+  </div>
+
+  <h2>Error #1: Invalid or Missing AssertionConsumerService (ACS) URL</h2>
+
+  <div class="err-block">
+    Example message:<br/>
+    <code>Unable to find AssertionConsumerService URL</code><br/>
+    <code>Invalid AssertionConsumerService Location</code>
+  </div>
+
+  <p>
+    The <code>AssertionConsumerService</code> element tells the Identity Provider
+    where to send the user after they log in.
+    If it's missing or wrong, people will "log in successfully" — and still never reach your app session.
+  </p>
+
+  <pre><code>&lt;AssertionConsumerService
+    Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+    Location="https://app.example.com/saml/acs"
+    index="1"
+    isDefault="true" /&gt;
+</code></pre>
+
+  <div class="fix-block">
+    <strong>Fix:</strong><br/>
+    Make sure the <code>Location</code> is the exact HTTPS callback endpoint your app is listening on for SAML responses.
+    No localhost unless you're explicitly testing.
+    No typos. No http://.
+  </div>
+
+  <p>
+    After updating the URL, re-run validation with the
+    <a href="/">SAML Metadata Validator</a>
+    to confirm it's recognized.
+  </p>
+
+  <h2>Error #2: Expired or Missing Certificate</h2>
+
+  <div class="err-block">
+    Example message:<br/>
+    <code>X509Certificate expired</code><br/>
+    <code>No KeyDescriptor / signing certificate found</code>
+  </div>
+
+  <p>
+    Your metadata usually includes a public certificate so the Identity Provider
+    knows which keypair you use and can trust messages.
+    If the certificate is missing or expired, many IdPs refuse to sign or accept SAML assertions.
+  </p>
+
+  <pre><code>&lt;KeyDescriptor use="signing"&gt;
+  &lt;KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#"&gt;
+    &lt;X509Data&gt;
+      &lt;X509Certificate&gt;
+        MIID...etc...
+      &lt;/X509Certificate&gt;
+    &lt;/X509Data&gt;
+  &lt;/KeyInfo&gt;
+&lt;/KeyDescriptor&gt;
+</code></pre>
+
+  <div class="fix-block">
+    <strong>Fix:</strong><br/>
+    - Replace the certificate block with a current public cert for your SP.<br/>
+    - If you rotated certs, make sure the new cert is what's in the metadata.<br/>
+    - If there's no KeyDescriptor at all, add one.
+  </div>
+
+  <p>
+    If you don't want to hand-edit XML, you can rebuild clean metadata (with your ACS URL, NameID format, and cert)
+    using the <a href="/saml-metadata-generator">SAML Metadata Generator</a>
+    and then validate it again before giving it to the IdP.
+  </p>
+
+  <h2>Error #3: Missing NameIDFormat</h2>
+
+  <div class="err-block">
+    Example message:<br/>
+    <code>No NameIDFormat found for SPSSODescriptor</code><br/>
+    <code>Unsupported NameID format</code>
+  </div>
+
+  <p>
+    <code>NameIDFormat</code> tells the IdP what identifier it should send for the user.
+    If that isn't defined, you get weird behavior:
+    the login "works," but your app doesn't know what account the user is supposed to map to.
+  </p>
+
+  <pre><code>&lt;NameIDFormat&gt;
+  urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress
+&lt;/NameIDFormat&gt;
+</code></pre>
+
+  <p>Common values include:</p>
+
+  <ul class="inline-list">
+    <li><code>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</code> (send their email address)</li>
+    <li><code>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</code> (stable, opaque ID)</li>
+  </ul>
+
+  <div class="fix-block">
+    <strong>Fix:</strong><br/>
+    Add a <code>NameIDFormat</code> that your app actually expects, usually an email address format.
+    Then revalidate the updated metadata.
+  </div>
+
+  <h2>Error #4: Bad XML / Parsing Failed</h2>
+
+  <div class="err-block">
+    Example message:<br/>
+    <code>XML parsing error at line X</code><br/>
+    <code>not well-formed (invalid token)</code>
+  </div>
+
+  <p>
+    Sometimes the metadata is just broken XML.
+    This usually happens if someone copied and pasted it into a ticketing system or Slack,
+    and it lost angle brackets or turned <code>&amp;</code> into <code>&amp;amp;</code>.
+  </p>
+
+  <div class="fix-block">
+    <strong>Fix:</strong><br/>
+    - Get the original metadata directly from the source (export again).<br/>
+    - Do not edit it in apps that "prettify" XML and insert smart quotes.<br/>
+    - Re-run the raw XML through the validator.
+  </div>
+
+  <p>
+    If you absolutely have to fix it manually, open it in a real code editor (VS Code, not Word)
+    and make sure every tag is closed and every <code>&amp;</code> is properly escaped.
+  </p>
+
+  <h2>Error #5: Wrong entityID / Audience mismatch</h2>
+
+  <div class="err-block">
+    Example message:<br/>
+    <code>Invalid audience</code><br/>
+    <code>entityID does not match expected SP</code>
+  </div>
+
+  <p>
+    The <code>entityID</code> in your metadata is the unique ID for your Service Provider.
+    Many Identity Providers treat that value as the audience they trust.
+  </p>
+
+  <p>
+    If your app says "I am service X" but the IdP thinks "you should be service Y,"
+    the IdP will refuse to complete login — even though everything else looks correct.
+  </p>
+
+  <div class="fix-block">
+    <strong>Fix:</strong><br/>
+    - Make sure the <code>entityID</code> in your metadata exactly matches what's configured in the IdP.<br/>
+    - No trailing slashes unless both sides agreed on it.<br/>
+    - If you're cloning a config from staging → prod, update <code>entityID</code> to prod.
+  </div>
+
+  <h2>Prevention Checklist</h2>
+
+  <div class="checklist">
+    <h3>Before you enable SSO for real users, confirm:</h3>
+    <ul>
+      <li>Your <code>AssertionConsumerService</code> URL is correct and HTTPS.</li>
+      <li>Your <code>X509Certificate</code> is present and not expired.</li>
+      <li>Your <code>NameIDFormat</code> matches what your app expects (usually email).</li>
+      <li>Your <code>entityID</code> matches what's configured in the IdP.</li>
+      <li>Your metadata passes validation with zero red flags.</li>
+    </ul>
+  </div>
+
+  <h2>Validate, regenerate, re-check (the fast way)</h2>
+
+  <p>
+    You don't need to guess and you don't need to hand-edit XML blindly.
+  </p>
+
+  <ul class="inline-list">
+    <li>Paste your current XML into the <a href="/">SAML Metadata Validator</a> to see what's broken.</li>
+    <li>If something is missing or corrupted, rebuild clean SP metadata with the <a href="/saml-metadata-generator">SAML Metadata Generator</a>.</li>
+    <li>Validate again until everything is green, then give that XML to the Identity Provider.</li>
+  </ul>
+
+  <p>
+    That loop — generate → validate → fix → validate again —
+    is how you avoid the "SSO is down for everyone" fire drill.
+  </p>
+
+  <h2>Summary</h2>
+
+  <p>
+    Most SAML metadata problems come down to five things:
+    bad ACS URLs,
+    expired/missing certificates,
+    missing NameIDFormat,
+    malformed XML,
+    and mismatched entityID.
+  </p>
+
+  <p>
+    Fix those, and SSO usually just works.
+    The fastest way to find them is still:
+    <a href="/">paste your metadata into the validator</a>,
+    fix what it flags,
+    and then hand that clean file to the IdP.
+  </p>
+
+  <p>
+    If you need fresh metadata, generate a correct SP metadata file automatically using the
+    <a href="/saml-metadata-generator">SAML Metadata Generator</a>.
+  </p>
+
+  <footer>
+    samlcheck.com — SAML Metadata Validation, Generation, and Monitoring
+  </footer>
+
+</body>
+</html>
