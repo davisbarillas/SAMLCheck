@@ -14,6 +14,16 @@ import { setupAuth, isAuthenticated } from "./replitAuth.js";
 import { storage, generateApiKey, hashApiKey } from "./storage.js";
 import { getApiKeyTier, getTierLimits, getCurrentYearMonth, type ApiTier } from "./tierConfig.js";
 
+// SECURITY: XML entity escaping to prevent XML injection attacks
+function escapeXml(unsafe: string): string {
+  return unsafe
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
 // SECURITY: Initialize Stripe with secret key
 if (!process.env.STRIPE_SECRET_KEY) {
   throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
@@ -637,6 +647,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Generate SAML metadata XML
+      // SECURITY: Escape all user inputs to prevent XML injection
       const certContent = certificate
         .replace(/-----BEGIN CERTIFICATE-----/g, '')
         .replace(/-----END CERTIFICATE-----/g, '')
@@ -645,12 +656,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const contactPerson = contactEmail?.trim()
         ? `
     <ContactPerson contactType="technical">
-      <EmailAddress>${contactEmail}</EmailAddress>
+      <EmailAddress>${escapeXml(contactEmail)}</EmailAddress>
     </ContactPerson>`
         : '';
 
       const generatedXml = `<?xml version="1.0" encoding="UTF-8"?>
-<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${entityId}">
+<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${escapeXml(entityId)}">
   <SPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol" AuthnRequestsSigned="false" WantAssertionsSigned="true">
     <KeyDescriptor use="signing">
       <KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#">
@@ -659,8 +670,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         </X509Data>
       </KeyInfo>
     </KeyDescriptor>
-    <NameIDFormat>${nameIdFormat}</NameIDFormat>
-    <AssertionConsumerService Binding="${binding}" Location="${acsUrl}" index="1" isDefault="true"/>
+    <NameIDFormat>${escapeXml(nameIdFormat)}</NameIDFormat>
+    <AssertionConsumerService Binding="${escapeXml(binding)}" Location="${escapeXml(acsUrl)}" index="1" isDefault="true"/>
   </SPSSODescriptor>${contactPerson}
 </EntityDescriptor>`;
 
