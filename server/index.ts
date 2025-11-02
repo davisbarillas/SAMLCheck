@@ -64,13 +64,13 @@ app.use(helmet({
     directives: {
       defaultSrc: ["'self'"],
       scriptSrc: isDevelopment 
-        ? ["'self'", "'unsafe-inline'"] // Dev: Allow inline scripts for Vite HMR
-        : ["'self'"], // Prod: No inline scripts (XSS protection)
+        ? ["'self'", "'unsafe-inline'", "https://www.googletagmanager.com"] // Dev: Allow inline scripts for Vite HMR + GA
+        : ["'self'", "https://www.googletagmanager.com"], // Prod: No inline scripts (XSS protection) + GA
       styleSrc: isDevelopment
         ? ["'self'", "'unsafe-inline'"] // Dev: Allow inline styles for Tailwind JIT
         : ["'self'"], // Prod: No inline styles
-      imgSrc: ["'self'", "data:", "https:"],
-      connectSrc: ["'self'", "ws:", "wss:"], // Allow websocket for Vite HMR
+      imgSrc: ["'self'", "data:", "https:", "https://www.google-analytics.com"],
+      connectSrc: ["'self'", "ws:", "wss:", "https://www.google-analytics.com", "https://analytics.google.com"], // Allow websocket for Vite HMR + GA
       fontSrc: ["'self'", "data:"], // Only allow self-hosted fonts
       objectSrc: ["'none'"],
       mediaSrc: ["'self'"],
