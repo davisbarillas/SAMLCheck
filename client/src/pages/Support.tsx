@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Mail, MessageCircle, BookOpen } from "lucide-react";
+import { Mail, BookOpen } from "lucide-react";
 import { Link } from "wouter";
 
 export default function Support() {
