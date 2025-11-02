@@ -11,6 +11,9 @@ export function Footer() {
             <p>Processed locally, no data stored</p>
           </div>
           <div className="flex items-center gap-4 text-sm">
+            <a href="/what-is-saml-metadata" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-what-is-saml">
+              What is SAML Metadata?
+            </a>
             <Link href="/privacy" className="text-muted-foreground hover:text-foreground transition-colors" data-testid="link-privacy">
               Privacy & Security
             </Link>
