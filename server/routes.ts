@@ -372,12 +372,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/keys', csrfProtection, isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      const userEmail = req.user.claims.email;
       
       const validation = createApiKeySchema.safeParse(req.body);
       if (!validation.success) {
         return res.status(400).json({
           error: "Invalid request",
           message: validation.error.errors[0].message,
+        });
+      }
+
+      // SECURITY: Get user's subscription tier and check key limits
+      const tier = await getUserTier(userId);
+      const tierLimits = getTierLimits(tier);
+      
+      // SECURITY: Count existing active API keys
+      const existingKeys = await storage.getApiKeysByUserId(userId);
+      
+      // SECURITY: Enforce tier-based key limits (Free: 1, Developer: 1, Business: 3)
+      if (existingKeys.length >= tierLimits.maxApiKeys) {
+        // SECURITY: Log abuse attempt for monitoring
+        console.warn('[ABUSE_DETECTION] API key limit reached', {
+          userId,
+          email: userEmail,
+          tier,
+          limit: tierLimits.maxApiKeys,
+          existing: existingKeys.length,
+          timestamp: new Date().toISOString(),
+        });
+        
+        // SECURITY: Generic error message (don't reveal tier limits)
+        return res.status(403).json({
+          error: "Limit reached",
+          message: tier === 'business' 
+            ? "Contact us for custom API key limits" 
+            : "Upgrade your plan for additional API keys at samlcheck.com/pricing",
         });
       }
 
@@ -390,6 +419,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         key: hashedKey,
         userId,
         name: validation.data.name,
+      });
+
+      // SECURITY: Log API key creation for monitoring
+      console.log('[API_KEY_CREATED]', {
+        userId,
+        email: userEmail,
+        keyId: apiKey.id,
+        keyName: apiKey.name,
+        tier,
+        totalKeys: existingKeys.length + 1,
+        timestamp: new Date().toISOString(),
       });
 
       // Return the plain key (only time user will see it)

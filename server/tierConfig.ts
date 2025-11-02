@@ -6,6 +6,7 @@ export interface TierConfig {
   monthlyQuota: number;
   requestsPerMinute: number;
   pricePerMonth: number; // USD
+  maxApiKeys: number; // Maximum API keys allowed
 }
 
 // Tier limits configuration
@@ -14,16 +15,19 @@ export const TIER_LIMITS: Record<ApiTier, TierConfig> = {
     monthlyQuota: 50,
     requestsPerMinute: 5, // 300 per hour max
     pricePerMonth: 0,
+    maxApiKeys: 1, // Free tier: 1 API key max
   },
   developer: {
     monthlyQuota: 5000,
     requestsPerMinute: 20, // 1200 per hour max
     pricePerMonth: 5,
+    maxApiKeys: 1, // Developer tier: 1 API key max
   },
   business: {
     monthlyQuota: 10000,
     requestsPerMinute: 100, // 6000 per hour max
     pricePerMonth: 15,
+    maxApiKeys: 3, // Business tier: 3 API keys max
   },
 };
 
