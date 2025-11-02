@@ -1,0 +1,96 @@
+PHASE 1 FEATURE REQUEST: "SAML Metadata Generator" + API stub
+
+1. Goal
+
+Add a new tool to samlcheck.com that can generate valid SAML SP metadata XML from user input.
+
+This is separate from (but related to) the existing SAML Metadata Validator.
+Validator = “paste metadata, we check it.”
+Generator = “fill out a form, we output metadata.”
+
+After generation, user should be able to:
+
+Copy the generated XML
+
+Download it as an .xml file
+
+Immediately run it through our existing validator
+
+Long-term we’ll charge for an API version of this, so please build with that in mind.
+
+2. New Page / Route
+
+Create a new public page at:
+
+/saml-metadata-generator
+
+File: saml-metadata-generator.html
+
+This page needs:
+
+<head> SEO tags for this tool (see section 6 below)
+
+A form for inputs
+
+A results panel that shows generated XML
+
+A “Validate this metadata” button linking to the validator page with the XML preloaded if possible
+
+Please also link to /saml-metadata-generator from the main homepage under a “Tools” or “More Tools” section.
+
+Also add this URL to sitemap.xml.
+
+3. Form Fields
+
+Form at the top of /saml-metadata-generator should collect:
+
+Service Provider EntityID
+
+Text input
+
+Placeholder: https://app.example.com/saml/sp
+
+Assertion Consumer Service (ACS) URL
+
+Text input
+
+Placeholder: https://app.example.com/saml/acs
+
+SP X.509 Certificate (public cert)
+
+Multiline <textarea>
+
+Paste PEM, e.g.:
+-----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----
+
+NameID Format (dropdown)
+
+urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress
+
+urn:oasis:names:tc:SAML:2.0:nameid-format:persistent
+
+urn:oasis:names:tc:SAML:2.0:nameid-format:transient
+
+Binding for ACS (dropdown)
+
+urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST
+
+urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect
+
+Contact Email (optional)
+
+Text input
+
+Placeholder: security@example.com
+
+Submit button: Generate Metadata XML
+
+All inputs can stay client-side for now.
+
+4. Output Behavior
+
+After submit:
+
+Generate an <EntityDescriptor> XML block that looks like standard SP metadata.
+
+Example shape (fill values from form fields):

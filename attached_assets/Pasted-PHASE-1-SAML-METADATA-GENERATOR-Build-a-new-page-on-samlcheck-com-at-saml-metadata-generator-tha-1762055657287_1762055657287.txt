@@ -1,0 +1,66 @@
+PHASE 1 – SAML METADATA GENERATOR
+
+Build a new page on samlcheck.com at /saml-metadata-generator that lets users fill out a form and instantly generate valid SAML Service Provider (SP) metadata XML. Everything can be client-side. After generation, users should be able to copy, download, and optionally validate the XML through the existing validator.
+
+GOAL
+Create a new HTML page /saml-metadata-generator that generates valid SAML SP metadata XML from form inputs. Keep it all client-side for now. After generation, users can:
+
+Copy the XML
+
+Download it as saml-metadata.xml
+
+Click “Validate this metadata” to open the validator
+
+FORM FIELDS
+EntityID (text)
+ACS URL (text)
+X.509 Certificate (textarea, paste PEM)
+NameID Format (dropdown)
+ • urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress
+ • urn:oasis:names:tc:SAML:2.0:nameid-format:persistent
+ • urn:oasis:names:tc:SAML:2.0:nameid-format:transient
+Binding for ACS (dropdown)
+ • urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST
+ • urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect
+Contact Email (optional text)
+
+OUTPUT BEHAVIOR
+After submit, generate an XML block shaped like this:
+
+<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="[[ENTITY_ID]]"> <SPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol" AuthnRequestsSigned="false" WantAssertionsSigned="true"> <AssertionConsumerService Binding="[[ACS_BINDING]]" Location="[[ACS_URL]]" index="1" isDefault="true"/> <NameIDFormat>[[NAMEID_FORMAT]]</NameIDFormat> <KeyDescriptor use="signing"> <KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#"> <X509Data><X509Certificate>[[BASE64_CERT]]</X509Certificate></X509Data> </KeyInfo> </KeyDescriptor> </SPSSODescriptor> <ContactPerson contactType="technical"><EmailAddress>[[CONTACT_EMAIL]]</EmailAddress></ContactPerson> </EntityDescriptor>
+
+Implementation notes:
+
+Strip PEM headers/footers from the certificate before inserting.
+
+If no contact email, omit the <ContactPerson> block.
+
+Show the result in a readonly textarea.
+
+Include buttons for “Copy”, “Download”, and “Validate”.
+
+“Validate” should link to the validator page (optionally with the XML preloaded if supported).
+
+UPSALE PLACEHOLDER
+Below the result, display a small box:
+Heading: “Coming Soon: SAMLCheck Pro”
+Body: “Monitor certificate expiry and auto-regenerate metadata. Join the waitlist.”
+Button: opens a mailto link for now (no backend yet).
+
+SEO META TAGS FOR THIS PAGE
+
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/> <title>SAML Metadata Generator – Create SP Metadata XML Instantly | samlcheck.com</title> <meta name="description" content="Generate valid SAML Service Provider metadata XML from your ACS URL, EntityID, and certificate. Download and validate before enabling SSO in Okta or Azure AD."/> <link rel="canonical" href="https://www.samlcheck.com/saml-metadata-generator"/> <meta property="og:title" content="SAML Metadata Generator – Create SP Metadata XML Instantly"/> <meta property="og:description" content="Instantly build SAML SP metadata XML with ACS URL, bindings, NameID format, and signing certificate. Export and validate before turning on SSO."/> <meta property="og:url" content="https://www.samlcheck.com/saml-metadata-generator"/> <meta property="og:type" content="website"/> <meta property="og:site_name" content="samlcheck.com"/> <meta name="twitter:card" content="summary"/> <meta name="twitter:title" content="SAML Metadata Generator – Create SP Metadata XML Instantly"/> <meta name="twitter:description" content="Generate and download valid SAML SP metadata XML and then run it through our validator for consistency checks."/> <script type="application/ld+json"> { "@context": "https://schema.org", "@type": "WebApplication", "name": "SAML Metadata Generator", "url": "https://www.samlcheck.com/saml-metadata-generator", "description": "Generate SAML Service Provider metadata XML from your ACS URL, EntityID, bindings, and certificate, then validate it.", "applicationCategory": "DeveloperTool", "operatingSystem": "Any" } </script>
+
+UX
+Desktop: two-column layout, form on the left and output on the right.
+Mobile: stack vertically.
+Add a short intro paragraph at the top:
+“This builds a SAML Service Provider metadata file for use with IdPs like Okta, Azure AD, ADFS, or Ping. Fill in your details, generate the XML, and validate it before uploading.”
+
+FUTURE API STUB
+Prepare a function generateMetadata(formData) that returns the XML string.
+Later we’ll expose it via /api/generate-metadata and gate with Stripe billing.
+For now it just exists locally; no backend required.
+
+Deliverable: a working /saml-metadata-generator page with a functional form → XML output → copy/download/validate buttons, and the SEO tags above.
