@@ -8,9 +8,46 @@ import { ExternalLink } from "lucide-react";
 
 export default function WhatIsSamlMetadata() {
   useEffect(() => {
-    document.title = "What Is SAML Metadata? (Simple Explanation) | samlcheck.com";
+    const previousTitle = document.title;
 
     const metaDescription = document.querySelector('meta[name="description"]');
+    const prevMetaDescription = metaDescription?.getAttribute("content");
+    const hadMetaDescriptionAttr = metaDescription ? metaDescription.hasAttribute("content") : false;
+
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    const prevOgTitle = ogTitle?.getAttribute("content");
+    const hadOgTitleAttr = ogTitle ? ogTitle.hasAttribute("content") : false;
+
+    const ogDescription = document.querySelector('meta[property="og:description"]');
+    const prevOgDescription = ogDescription?.getAttribute("content");
+    const hadOgDescriptionAttr = ogDescription ? ogDescription.hasAttribute("content") : false;
+
+    const ogUrl = document.querySelector('meta[property="og:url"]');
+    const prevOgUrl = ogUrl?.getAttribute("content");
+    const hadOgUrlAttr = ogUrl ? ogUrl.hasAttribute("content") : false;
+
+    const ogType = document.querySelector('meta[property="og:type"]');
+    const prevOgType = ogType?.getAttribute("content");
+    const hadOgTypeAttr = ogType ? ogType.hasAttribute("content") : false;
+
+    const twitterCard = document.querySelector('meta[name="twitter:card"]');
+    const prevTwitterCard = twitterCard?.getAttribute("content");
+    const hadTwitterCardAttr = twitterCard ? twitterCard.hasAttribute("content") : false;
+
+    const twitterTitle = document.querySelector('meta[name="twitter:title"]');
+    const prevTwitterTitle = twitterTitle?.getAttribute("content");
+    const hadTwitterTitleAttr = twitterTitle ? twitterTitle.hasAttribute("content") : false;
+
+    const twitterDescription = document.querySelector('meta[name="twitter:description"]');
+    const prevTwitterDescription = twitterDescription?.getAttribute("content");
+    const hadTwitterDescriptionAttr = twitterDescription ? twitterDescription.hasAttribute("content") : false;
+
+    const existingScriptTag = document.querySelector('script[type="application/ld+json"]');
+    const prevScriptContent = existingScriptTag?.textContent;
+    const createdNewScript = !existingScriptTag;
+
+    document.title = "What Is SAML Metadata? (Simple Explanation) | samlcheck.com";
+
     if (metaDescription) {
       metaDescription.setAttribute(
         "content",
@@ -18,12 +55,10 @@ export default function WhatIsSamlMetadata() {
       );
     }
 
-    const ogTitle = document.querySelector('meta[property="og:title"]');
     if (ogTitle) {
       ogTitle.setAttribute("content", "What Is SAML Metadata? (Simple Explanation)");
     }
 
-    const ogDescription = document.querySelector('meta[property="og:description"]');
     if (ogDescription) {
       ogDescription.setAttribute(
         "content",
@@ -31,27 +66,22 @@ export default function WhatIsSamlMetadata() {
       );
     }
 
-    const ogUrl = document.querySelector('meta[property="og:url"]');
     if (ogUrl) {
       ogUrl.setAttribute("content", "https://www.samlcheck.com/what-is-saml-metadata");
     }
 
-    const ogType = document.querySelector('meta[property="og:type"]');
     if (ogType) {
       ogType.setAttribute("content", "article");
     }
 
-    const twitterCard = document.querySelector('meta[name="twitter:card"]');
     if (twitterCard) {
       twitterCard.setAttribute("content", "summary");
     }
 
-    const twitterTitle = document.querySelector('meta[name="twitter:title"]');
     if (twitterTitle) {
       twitterTitle.setAttribute("content", "What Is SAML Metadata? (Simple Explanation)");
     }
 
-    const twitterDescription = document.querySelector('meta[name="twitter:description"]');
     if (twitterDescription) {
       twitterDescription.setAttribute(
         "content",
@@ -86,20 +116,72 @@ export default function WhatIsSamlMetadata() {
     scriptTag.textContent = JSON.stringify(structuredData);
 
     return () => {
+      document.title = previousTitle;
+
       if (metaDescription) {
-        metaDescription.setAttribute("content", "Validate SAML metadata XML files securely. Free online checker for entityID, certificates, ACS endpoints, and NameID formats. Works with Okta, Azure AD, and all SAML 2.0 IdPs.");
+        if (hadMetaDescriptionAttr && prevMetaDescription != null) {
+          metaDescription.setAttribute("content", prevMetaDescription);
+        } else if (!hadMetaDescriptionAttr) {
+          metaDescription.removeAttribute("content");
+        }
       }
       if (ogTitle) {
-        ogTitle.setAttribute("content", "SAML Metadata Validator – Free XML Checker | samlcheck.com");
+        if (hadOgTitleAttr && prevOgTitle != null) {
+          ogTitle.setAttribute("content", prevOgTitle);
+        } else if (!hadOgTitleAttr) {
+          ogTitle.removeAttribute("content");
+        }
       }
       if (ogDescription) {
-        ogDescription.setAttribute("content", "Validate SAML metadata XML files securely. Free online checker for entityID, certificates, ACS endpoints, and NameID formats.");
+        if (hadOgDescriptionAttr && prevOgDescription != null) {
+          ogDescription.setAttribute("content", prevOgDescription);
+        } else if (!hadOgDescriptionAttr) {
+          ogDescription.removeAttribute("content");
+        }
       }
       if (ogUrl) {
-        ogUrl.setAttribute("content", "https://www.samlcheck.com");
+        if (hadOgUrlAttr && prevOgUrl != null) {
+          ogUrl.setAttribute("content", prevOgUrl);
+        } else if (!hadOgUrlAttr) {
+          ogUrl.removeAttribute("content");
+        }
       }
       if (ogType) {
-        ogType.setAttribute("content", "website");
+        if (hadOgTypeAttr && prevOgType != null) {
+          ogType.setAttribute("content", prevOgType);
+        } else if (!hadOgTypeAttr) {
+          ogType.removeAttribute("content");
+        }
+      }
+      if (twitterCard) {
+        if (hadTwitterCardAttr && prevTwitterCard != null) {
+          twitterCard.setAttribute("content", prevTwitterCard);
+        } else if (!hadTwitterCardAttr) {
+          twitterCard.removeAttribute("content");
+        }
+      }
+      if (twitterTitle) {
+        if (hadTwitterTitleAttr && prevTwitterTitle != null) {
+          twitterTitle.setAttribute("content", prevTwitterTitle);
+        } else if (!hadTwitterTitleAttr) {
+          twitterTitle.removeAttribute("content");
+        }
+      }
+      if (twitterDescription) {
+        if (hadTwitterDescriptionAttr && prevTwitterDescription != null) {
+          twitterDescription.setAttribute("content", prevTwitterDescription);
+        } else if (!hadTwitterDescriptionAttr) {
+          twitterDescription.removeAttribute("content");
+        }
+      }
+
+      const currentScriptTag = document.querySelector('script[type="application/ld+json"]');
+      if (currentScriptTag) {
+        if (createdNewScript) {
+          currentScriptTag.remove();
+        } else if (prevScriptContent != null) {
+          currentScriptTag.textContent = prevScriptContent;
+        }
       }
     };
   }, []);
