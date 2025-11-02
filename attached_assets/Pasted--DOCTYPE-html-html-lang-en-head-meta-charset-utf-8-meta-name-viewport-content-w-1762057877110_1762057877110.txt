@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+
+  <title>What Is SAML Metadata? (Simple Explanation) | samlcheck.com</title>
+
+  <meta name="description"
+        content="SAML metadata is an XML file that tells an Identity Provider and a Service Provider how to talk to each other. Learn what it contains, why it matters, and how to validate it before turning on SSO.">
+
+  <link rel="canonical" href="https://www.samlcheck.com/what-is-saml-metadata"/>
+
+  <meta property="og:title" content="What Is SAML Metadata? (Simple Explanation)"/>
+  <meta property="og:description"
+        content="SAML metadata describes your SSO setup: endpoints, certificates, entityID, NameID formats, and bindings. See why it's important and how to validate it.">
+  <meta property="og:type" content="article"/>
+  <meta property="og:url" content="https://www.samlcheck.com/what-is-saml-metadata"/>
+  <meta property="og:site_name" content="samlcheck.com"/>
+
+  <meta name="twitter:card" content="summary"/>
+  <meta name="twitter:title" content="What Is SAML Metadata? (Simple Explanation)"/>
+  <meta name="twitter:description"
+        content="SAML metadata is the contract between an Identity Provider and a Service Provider. Here's what it does and how to make sure it's valid.">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "What Is SAML Metadata?",
+    "about": "SAML metadata, SSO setup, SAML configuration",
+    "description": "SAML metadata is an XML file used by Identity Providers and Service Providers to agree on URLs, certificates, bindings, and formats. This article explains what it is and why validating it matters.",
+    "author": {
+      "@type": "Organization",
+      "name": "samlcheck.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "samlcheck.com"
+    },
+    "mainEntityOfPage": "https://www.samlcheck.com/what-is-saml-metadata",
+    "url": "https://www.samlcheck.com/what-is-saml-metadata"
+  }
+  </script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Inter", Roboto, sans-serif;
+      max-width: 800px;
+      margin: 2rem auto;
+      padding: 0 1rem 4rem;
+      line-height: 1.55;
+      color: #1a1a1a;
+    }
+    h1, h2, h3 {
+      color: #111;
+      line-height: 1.2;
+      font-weight: 600;
+    }
+    h1 { font-size: 1.9rem; margin-bottom: 0.75rem; }
+    h2 { font-size: 1.25rem; margin-top: 2rem; margin-bottom: 0.5rem; }
+    h3 { font-size: 1rem; margin-top: 1.25rem; margin-bottom: 0.5rem; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+      font-size: 0.9rem;
+      background: #f5f5f5;
+      padding: 0.15rem 0.35rem;
+      border-radius: 4px;
+    }
+    pre {
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      padding: 1rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      box-shadow: 0 20px 35px -10px rgba(15,23,42,0.6);
+    }
+    a {
+      color: #2563eb;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .cta-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1rem 1rem 0.5rem;
+      margin-top: 2rem;
+    }
+    .cta-box h3 {
+      margin-top: 0;
+    }
+    .inline-list {
+      margin: 0.5rem 0 1rem;
+      padding-left: 1.25rem;
+    }
+    .inline-list li {
+      margin-bottom: 0.4rem;
+    }
+    footer {
+      margin-top: 4rem;
+      font-size: 0.8rem;
+      color: #6b7280;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>What Is SAML Metadata? (And Why It Matters Before You Enable SSO)</h1>
+
+  <p>
+    When you set up SSO between an Identity Provider (like Okta, Azure AD, ADFS, Ping)
+    and an application (your service), both sides need to agree on how login should work.
+    <strong>SAML metadata is the XML file that defines that agreement.</strong>
+  </p>
+
+  <p>
+    It tells the other side: “Here’s who I am, here’s where to send SAML messages, here’s my certificate,
+    and here’s how I expect identities to be formatted.”
+    If that metadata is wrong, SSO breaks. Sometimes for everyone.
+  </p>
+
+  <div class="cta-box">
+    <h3>Need to check your metadata right now?</h3>
+    <p>
+      You can paste your SAML metadata XML into the
+      <a href="/">SAML Metadata Validator</a> on samlcheck.com
+      and instantly see common issues before you turn on SSO for users.
+    </p>
+  </div>
+
+  <h2>1. What exactly is in SAML metadata?</h2>
+  <p>
+    A SAML metadata file is an XML document. It usually describes either:
+  </p>
+  <ul class="inline-list">
+    <li><strong>Service Provider (SP)</strong> – your app / the thing users are trying to log into</li>
+    <li><strong>Identity Provider (IdP)</strong> – the thing doing the login (Okta, Azure AD, etc.)</li>
+  </ul>
+
+  <p>Inside the metadata, you’ll typically see:</p>
+
+  <ul class="inline-list">
+    <li><strong>entityID</strong>: a unique identifier for the SP or IdP</li>
+    <li><strong>ACS / SingleSignOnService URLs</strong>: where to send the login response</li>
+    <li><strong>Bindings</strong>: how messages are delivered (HTTP-POST, HTTP-Redirect)</li>
+    <li><strong>NameIDFormat</strong>: what identifier the IdP will send (email, persistent ID, etc.)</li>
+    <li><strong>Certificates</strong>: the public key used to sign / validate SAML messages</li>
+  </ul>
+
+  <p>Here’s a simplified example of SP metadata:</p>
+
+  <pre><code>&lt;EntityDescriptor
+    xmlns="urn:oasis:names:tc:SAML:2.0:metadata"
+    entityID="https://app.example.com/saml/sp"&gt;
+
+  &lt;SPSSODescriptor
+      protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol"
+      AuthnRequestsSigned="false"
+      WantAssertionsSigned="true"&gt;
+
+    &lt;AssertionConsumerService
+        Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+        Location="https://app.example.com/saml/acs"
+        index="1"
+        isDefault="true" /&gt;
+
+    &lt;NameIDFormat&gt;
+      urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress
+    &lt;/NameIDFormat&gt;
+
+    &lt;KeyDescriptor use="signing"&gt;
+      &lt;KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#"&gt;
+        &lt;X509Data&gt;
+          &lt;X509Certificate&gt;
+            MIID...etc...
+          &lt;/X509Certificate&gt;
+        &lt;/X509Data&gt;
+      &lt;/KeyInfo&gt;
+    &lt;/KeyDescriptor&gt;
+
+  &lt;/SPSSODescriptor&gt;
+&lt;/EntityDescriptor&gt;
+</code></pre>
+
+  <p>
+    When you give this to the Identity Provider, you’re basically saying:
+    “Here’s my ACS URL. Here’s the certificate you should trust. Here’s how I expect you to identify the user.”
+  </p>
+
+  <h2>2. Why does metadata have to be valid?</h2>
+  <p>
+    If your metadata is wrong or incomplete, a few bad things can happen:
+  </p>
+
+  <ul class="inline-list">
+    <li><strong>Login loops / stuck at sign-in</strong> – ACS URL mismatch or redirect binding mismatch</li>
+    <li><strong>‘Invalid Recipient’ / ‘Audience mismatch’ errors</strong> – bad entityID or audience value</li>
+    <li><strong>Instant lockout for all users</strong> – expired certificate and the IdP refuses to sign or trust assertions</li>
+    <li><strong>Security issues</strong> – accepting assertions from the wrong issuer / wrong cert</li>
+  </ul>
+
+  <p>
+    This is why most enterprise IdPs (Okta, Azure AD, etc.) ask for your metadata
+    before they’ll enable SSO. They’re not just being annoying.
+    They’re making sure you won’t blow up production.
+  </p>
+
+  <div class="cta-box">
+    <h3>Quick sanity check before go-live</h3>
+    <p>
+      Use the <a href="/">SAML Metadata Validator</a> to catch:
+      - bad or missing ACS URLs,
+      - unsupported NameIDFormat,
+      - missing or expired signing certs.
+    </p>
+    <p>
+      Fix it now, not after 500 people can’t log in on Monday.
+    </p>
+  </div>
+
+  <h2>3. SP metadata vs IdP metadata</h2>
+  <p>
+    You’ll often see two different metadata files during an SSO setup:
+  </p>
+
+  <ul class="inline-list">
+    <li><strong>SP Metadata</strong>: You generate this for your own app. You then upload it into the IdP (Okta, Azure AD, etc.).</li>
+    <li><strong>IdP Metadata</strong>: The IdP gives this to you. You configure your app to trust it.</li>
+  </ul>
+
+  <p>
+    SP metadata describes how the Identity Provider should talk to you.
+    IdP metadata describes how you should talk to the Identity Provider.
+    They’re two sides of the same handshake.
+  </p>
+
+  <p>
+    We’re building a generator so you can create SP metadata without hand-editing XML.
+    That tool will live at
+    <a href="/saml-metadata-generator">/saml-metadata-generator</a>
+    and will let you download a ready-to-upload XML file.
+  </p>
+
+  <h2>4. Do I need to regenerate metadata when I rotate certificates?</h2>
+  <p>
+    Usually, yes. Your metadata often includes the public certificate your service will use for signing or for decrypting.
+    When that cert expires or rotates, the metadata changes.
+  </p>
+
+  <p>
+    If you forget to update the Identity Provider with the new metadata, SSO can suddenly break for everyone:
+    the IdP refuses to trust your new cert, or you refuse theirs.
+  </p>
+
+  <p>
+    This is one of the reasons we’re planning alerting / monitoring:
+    “your SAML certificate expires in 7 days, update your IdP before things go down.”
+  </p>
+
+  <h2>5. How do I validate my metadata?</h2>
+  <p>
+    Before you flip SSO on for real users, you should always validate your XML.
+    That means checking:
+  </p>
+
+  <ul class="inline-list">
+    <li>Is the ACS URL correct and HTTPS?</li>
+    <li>Is the entityID the one you actually configured in the application?</li>
+    <li>Does NameIDFormat match what you expect (email vs persistent ID)?</li>
+    <li>Is the certificate current, not expired, and actually the one you control?</li>
+  </ul>
+
+  <p>
+    You can do that automatically with the free
+    <a href="/">SAML Metadata Validator</a> on samlcheck.com.
+  </p>
+
+  <h2>6. Summary</h2>
+  <p>
+    SAML metadata is not “just XML.” It’s literally the contract between your app (Service Provider)
+    and the Identity Provider that will log your users in.
+    If the contract is wrong, SSO breaks.
+  </p>
+
+  <p>
+    The safe way to roll out SSO is:
+    1) generate correct SP metadata,
+    2) validate it,
+    3) hand it to the IdP,
+    4) keep an eye on certificate expiry.
+  </p>
+
+  <p>
+    We can help with (1) and (2) today, and (4) soon.
+  </p>
+
+  <footer>
+    samlcheck.com — SAML Metadata Validator and Generator
+  </footer>
+
+</body>
+</html>
