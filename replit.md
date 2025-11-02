@@ -142,13 +142,19 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
   - **FAQ Schema:** Four common questions for Google rich snippets (data storage, validation features, IdP compatibility, pricing)
 - **Static SEO Files:**
   - **public/robots.txt:** Allows all crawlers, references sitemap at /sitemap.xml
-  - **public/sitemap.xml:** Lists main pages (/, /pricing, /dashboard) with priorities and changefreq
-  - **Server Routes:** Explicit GET handlers in server/index.ts for /robots.txt and /sitemap.xml (registered before Vite's catch-all to prevent SPA 404)
+  - **public/sitemap.xml:** Lists main pages (/, /pricing, /dashboard, /what-is-saml-metadata) with priorities and changefreq
+  - **Server Routes:** Explicit GET handlers in server/index.ts for /robots.txt, /sitemap.xml, and /what-is-saml-metadata (registered before Vite's catch-all to prevent SPA 404)
 - **Dynamic Page Titles:**
   - **Pricing:** "Pricing Plans – API Access for SAML Validation | samlcheck.com"
   - **Dashboard:** "API Dashboard – Manage Keys & Usage | samlcheck.com"
   - **Implementation:** useEffect hooks in respective page components to update document.title
-- **Benefits:** Improved CTR from search results, Google rich snippets (FAQ), better social sharing, proper crawler indexing
+- **Educational Content (November 2025):**
+  - **What is SAML Metadata:** Static HTML page at /what-is-saml-metadata explaining SAML metadata concepts
+  - **Content:** 6 sections covering metadata structure, validation importance, SP vs IdP metadata, certificate rotation, and best practices
+  - **SEO:** Optimized for "what is saml metadata" queries with TechArticle schema.org markup, Open Graph tags, and comprehensive meta descriptions
+  - **Internal Linking:** CTA boxes linking back to validator (/), footer link on homepage, mentions of future generator
+  - **Target Audience:** Developers and IT professionals setting up SSO/SAML for the first time
+- **Benefits:** Improved CTR from search results, Google rich snippets (FAQ), better social sharing, proper crawler indexing, educational content for SEO authority
 
 ## External Dependencies
 
