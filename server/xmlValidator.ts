@@ -63,17 +63,17 @@ export function analyzeMetadata(xmlContent: string): ValidationResult {
     }
 
     // SECURITY: Check for suspicious patterns that might indicate XML bomb attacks
-    // Detect excessive entity declarations or deeply nested structures
+    // SAML metadata should NEVER contain entity declarations - reject any that do
     const entityDeclCount = (xmlContent.match(/<!ENTITY/gi) || []).length;
     const nestedDepth = (xmlContent.match(/<[^/>]+>/g) || []).length;
     
-    if (entityDeclCount > 10) {
+    if (entityDeclCount > 0) {
       return {
         verdict: "FAIL",
         findings: [
           {
             type: "error",
-            message: "XML contains too many entity declarations. This may be a security risk.",
+            message: "XML contains entity declarations which are not allowed in SAML metadata. This is a security risk.",
           },
         ],
         acsEndpoints: [],
@@ -82,6 +82,7 @@ export function analyzeMetadata(xmlContent: string): ValidationResult {
       };
     }
     
+    // SECURITY: Check for excessive nesting (potential resource exhaustion)
     if (nestedDepth > 1000) {
       return {
         verdict: "FAIL",

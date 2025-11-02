@@ -63,6 +63,19 @@ const anonymousValidateLimiter = rateLimit({
     // Skip if API key is present (use tier-based limits instead)
     return !!extractApiKey(req);
   },
+  // SECURITY: Log rate limit violations for abuse detection
+  handler: (req, res) => {
+    console.warn('[ABUSE_DETECTION] Anonymous rate limit exceeded', {
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+      path: req.path,
+      timestamp: new Date().toISOString(),
+    });
+    res.status(429).json({
+      error: "rate_limit_exceeded",
+      message: "Too many validation requests. Please try again later.",
+    });
+  },
 });
 
 // Tier-based rate limiters for API keys
@@ -84,6 +97,20 @@ const tierRateLimiters: Record<ApiTier, any> = {
       // For unknown/invalid keys, use IPv6-safe IP to prevent key rotation attacks
       return tier ? apiKey! : `invalid-${ipKeyGenerator(req.ip || 'unknown')}`;
     },
+    // SECURITY: Log rate limit violations for abuse detection
+    handler: (req, res) => {
+      const apiKey = extractApiKey(req);
+      console.warn('[ABUSE_DETECTION] Free tier rate limit exceeded', {
+        apiKeyHash: apiKey ? hashApiKey(apiKey).substring(0, 16) : 'none',
+        ip: req.ip,
+        path: req.path,
+        timestamp: new Date().toISOString(),
+      });
+      res.status(429).json({
+        error: "rate_limit_exceeded",
+        message: "Rate limit exceeded. Try again later or upgrade at samlcheck.com/pricing",
+      });
+    },
   }),
   developer: rateLimit({
     windowMs: 60 * 1000, // 1 minute
@@ -96,6 +123,20 @@ const tierRateLimiters: Record<ApiTier, any> = {
     standardHeaders: false, // SECURITY: Don't expose rate limit headers
     legacyHeaders: false,
     keyGenerator: (req) => extractApiKey(req) || ipKeyGenerator(req.ip || 'unknown'),
+    // SECURITY: Log rate limit violations for abuse detection
+    handler: (req, res) => {
+      const apiKey = extractApiKey(req);
+      console.warn('[ABUSE_DETECTION] Developer tier rate limit exceeded', {
+        apiKeyHash: apiKey ? hashApiKey(apiKey).substring(0, 16) : 'none',
+        ip: req.ip,
+        path: req.path,
+        timestamp: new Date().toISOString(),
+      });
+      res.status(429).json({
+        error: "rate_limit_exceeded",
+        message: "Rate limit exceeded. Try again later or upgrade at samlcheck.com/pricing",
+      });
+    },
   }),
   business: rateLimit({
     windowMs: 60 * 1000, // 1 minute
@@ -108,6 +149,20 @@ const tierRateLimiters: Record<ApiTier, any> = {
     standardHeaders: false, // SECURITY: Don't expose rate limit headers
     legacyHeaders: false,
     keyGenerator: (req) => extractApiKey(req) || ipKeyGenerator(req.ip || 'unknown'),
+    // SECURITY: Log rate limit violations for abuse detection
+    handler: (req, res) => {
+      const apiKey = extractApiKey(req);
+      console.warn('[ABUSE_DETECTION] Business tier rate limit exceeded', {
+        apiKeyHash: apiKey ? hashApiKey(apiKey).substring(0, 16) : 'none',
+        ip: req.ip,
+        path: req.path,
+        timestamp: new Date().toISOString(),
+      });
+      res.status(429).json({
+        error: "rate_limit_exceeded",
+        message: "Rate limit exceeded. Try again later.",
+      });
+    },
   }),
 };
 
