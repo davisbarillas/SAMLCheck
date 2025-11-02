@@ -11,6 +11,7 @@ import Pricing from "@/pages/Pricing";
 import MetadataGenerator from "@/pages/MetadataGenerator";
 import WhatIsSamlMetadata from "@/pages/WhatIsSamlMetadata";
 import SamlValidationGuide from "@/pages/SamlValidationGuide";
+import SamlMetadataErrors from "@/pages/SamlMetadataErrors";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/saml-metadata-generator" component={MetadataGenerator} />
       <Route path="/what-is-saml-metadata" component={WhatIsSamlMetadata} />
       <Route path="/saml-metadata-validation-guide" component={SamlValidationGuide} />
+      <Route path="/common-saml-metadata-errors" component={SamlMetadataErrors} />
       <Route path="/privacy" component={Privacy} />
       <Route component={NotFound} />
     </Switch>
