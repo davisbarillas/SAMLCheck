@@ -274,7 +274,7 @@ export default function SamlMetadataErrors() {
 
             <p className="text-foreground leading-relaxed mb-8">
               After updating the URL, re-run validation with the{" "}
-              <Link href="/" className="text-primary hover:underline">SAML Metadata Validator</Link>
+              <Link href="/" className="text-primary hover:underline" data-testid="link-validator-inline-1">SAML Metadata Validator</Link>
               {" "}to confirm it's recognized.
             </p>
 
@@ -478,7 +478,7 @@ export default function SamlMetadataErrors() {
             <ul className="list-disc pl-6 mb-8 space-y-2 text-foreground">
               <li>
                 Paste your current XML into the{" "}
-                <Link href="/" className="text-primary hover:underline">SAML Metadata Validator</Link>
+                <Link href="/" className="text-primary hover:underline" data-testid="link-validator-inline-2">SAML Metadata Validator</Link>
                 {" "}to see what's broken.
               </li>
               <li>

@@ -35,7 +35,7 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **Validation Features:** Drag-and-drop/paste XML input, secure XML parsing (XXE protection), entity ID extraction, ACS endpoint validation, certificate parsing, expiration checking, and a PASS/WARN/FAIL verdict system.
 - **Reporting:** PDF audit report generation (paid one-time) with email confirmations.
 - **Security Hardening:** Comprehensive security measures including Helmet middleware, HTTPS enforcement, rate limiting, email validation, CSRF protection, sensitive data sanitization in logs, and a strict Content Security Policy.
-- **SEO Optimization:** Includes meta tags, Open Graph, Twitter Card, Structured Data (WebApplication, FAQ Schema), static SEO files (`robots.txt`, `sitemap.xml`), dynamic page titles, and educational content (`/what-is-saml-metadata`, `/saml-metadata-validation-guide`) with production-ready SEO meta tag restoration for improved search visibility and user understanding.
+- **SEO Optimization:** Includes meta tags, Open Graph, Twitter Card, Structured Data (WebApplication, FAQ Schema), static SEO files (`robots.txt`, `sitemap.xml`), dynamic page titles, and educational content hub (`/what-is-saml-metadata`, `/saml-metadata-validation-guide`, `/common-saml-metadata-errors`) with production-ready SEO meta tag restoration, cross-linking strategy, and multiple CTAs to validator and generator for improved search visibility and user understanding.
 
 ### System Design Choices
 - **In-Memory Processing:** All sensitive data processing occurs in memory without persistent storage.
