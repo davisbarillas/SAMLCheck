@@ -359,32 +359,81 @@ export default function Dashboard() {
             )}
           </div>
 
-          {/* API Usage Example */}
-          <Card className="p-6">
-            <h4 className="font-semibold mb-3">Using the API</h4>
-            <div className="space-y-3">
-              <div>
-                <Label className="text-xs text-muted-foreground">Endpoint</Label>
-                <code className="block mt-1 p-2 bg-muted rounded-md text-sm font-mono">
-                  POST https://samlcheck.com/api/validate
-                </code>
-              </div>
-              <div>
-                <Label className="text-xs text-muted-foreground">Headers</Label>
-                <code className="block mt-1 p-2 bg-muted rounded-md text-sm font-mono">
-                  X-API-Key: your_api_key
-                </code>
-              </div>
-              <div>
-                <Label className="text-xs text-muted-foreground">Request Body</Label>
-                <pre className="mt-1 p-2 bg-muted rounded-md text-sm font-mono overflow-x-auto">
+          {/* API Usage Examples */}
+          <div className="space-y-4">
+            <h3 className="text-xl font-semibold">API Documentation</h3>
+            <p className="text-sm text-muted-foreground">
+              Both endpoints share your monthly quota and use the same authentication
+            </p>
+            
+            {/* Validate Endpoint */}
+            <Card className="p-6">
+              <h4 className="font-semibold mb-3">1. Validate SAML Metadata</h4>
+              <div className="space-y-3">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Endpoint</Label>
+                  <code className="block mt-1 p-2 bg-muted rounded-md text-sm font-mono">
+                    POST https://samlcheck.com/api/validate
+                  </code>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Headers</Label>
+                  <code className="block mt-1 p-2 bg-muted rounded-md text-sm font-mono">
+                    X-API-Key: your_api_key
+                  </code>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Request Body</Label>
+                  <pre className="mt-1 p-2 bg-muted rounded-md text-sm font-mono overflow-x-auto">
 {`{
   "xml": "<EntityDescriptor>...</EntityDescriptor>"
 }`}
-                </pre>
+                  </pre>
+                </div>
               </div>
-            </div>
-          </Card>
+            </Card>
+
+            {/* Generate Endpoint */}
+            <Card className="p-6">
+              <h4 className="font-semibold mb-3">2. Generate SAML Metadata</h4>
+              <div className="space-y-3">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Endpoint</Label>
+                  <code className="block mt-1 p-2 bg-muted rounded-md text-sm font-mono">
+                    POST https://samlcheck.com/api/generate-metadata
+                  </code>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Headers</Label>
+                  <code className="block mt-1 p-2 bg-muted rounded-md text-sm font-mono">
+                    X-API-Key: your_api_key
+                  </code>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Request Body</Label>
+                  <pre className="mt-1 p-2 bg-muted rounded-md text-sm font-mono overflow-x-auto">
+{`{
+  "entityId": "https://your-sp.example.com",
+  "acsUrl": "https://your-sp.example.com/acs",
+  "certificate": "-----BEGIN CERTIFICATE-----\\n...\\n-----END CERTIFICATE-----",
+  "nameIdFormat": "email",
+  "binding": "urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST",
+  "contactEmail": "support@example.com"
+}`}
+                  </pre>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Response</Label>
+                  <pre className="mt-1 p-2 bg-muted rounded-md text-sm font-mono overflow-x-auto">
+{`{
+  "xml": "<EntityDescriptor>...</EntityDescriptor>",
+  "usage": { "used": 1, "limit": 50, "remaining": 49 }
+}`}
+                  </pre>
+                </div>
+              </div>
+            </Card>
+          </div>
         </div>
       </main>
 

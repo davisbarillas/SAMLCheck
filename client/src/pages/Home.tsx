@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
-import { CloudUpload, FileCode, ArrowRight, Loader2 } from "lucide-react";
+import { CloudUpload, FileCode, ArrowRight, Loader2, Key } from "lucide-react";
 import { Header } from "@/components/Header";
+import { Link } from "wouter";
 import { Footer } from "@/components/Footer";
 import { SecurityNotice } from "@/components/SecurityNotice";
 import { Button } from "@/components/ui/button";
@@ -183,6 +184,27 @@ export default function Home() {
               <SecurityNotice />
             </div>
           </div>
+
+          {/* API Access Callout */}
+          <Card className="p-6 mb-8 border-primary/20 bg-primary/5">
+            <div className="flex items-start gap-4">
+              <div className="p-2 rounded-lg bg-primary/10">
+                <Key className="h-5 w-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <h3 className="font-semibold text-base mb-1">Need programmatic access?</h3>
+                <p className="text-sm text-muted-foreground mb-3">
+                  Sign in to get free API access for validation and metadata generation with 50 requests/month
+                </p>
+                <Link href="/dashboard">
+                  <Button variant="outline" size="sm" data-testid="button-api-access-cta">
+                    View API Documentation
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </Card>
 
           <Card className="p-6">
             <Tabs value={activeTab} onValueChange={setActiveTab}>
