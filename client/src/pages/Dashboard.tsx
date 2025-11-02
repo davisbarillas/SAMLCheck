@@ -70,6 +70,10 @@ export default function Dashboard() {
       status: string;
       currentPeriodEnd: string | null;
     };
+    keyLimits: {
+      current: number;
+      max: number;
+    };
   }>({
     queryKey: ["/api/keys"],
     enabled: !!user,
@@ -77,6 +81,7 @@ export default function Dashboard() {
   
   const apiKeys = keysData?.keys || [];
   const subscription = keysData?.subscription;
+  const keyLimits = keysData?.keyLimits;
 
   // Create API key mutation
   const createKeyMutation = useMutation({
@@ -259,11 +264,17 @@ export default function Dashboard() {
                 <h3 className="text-xl font-semibold">API Keys</h3>
                 <p className="text-sm text-muted-foreground">
                   Use API keys to access SAMLCheck programmatically
+                  {keyLimits && (
+                    <span className="ml-2 text-xs">
+                      ({keyLimits.current}/{keyLimits.max} keys)
+                    </span>
+                  )}
                 </p>
               </div>
               <Button
                 onClick={() => setIsCreateDialogOpen(true)}
                 data-testid="button-create-api-key"
+                disabled={keyLimits ? keyLimits.current >= keyLimits.max : false}
               >
                 <Plus className="mr-2 h-4 w-4" />
                 Create Key

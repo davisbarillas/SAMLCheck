@@ -70,10 +70,10 @@ const tierRateLimiters: Record<ApiTier, any> = {
     max: 5, // 5 requests per minute
     message: { 
       error: "rate_limit_exceeded",
-      message: "Free tier allows 5 requests per minute. Upgrade at https://samlcheck.com/pricing",
-      tier: "free"
+      // SECURITY: Generic message (don't reveal exact limits)
+      message: "Rate limit exceeded. Try again later or upgrade at samlcheck.com/pricing",
     },
-    standardHeaders: true,
+    standardHeaders: false, // SECURITY: Don't expose rate limit headers
     legacyHeaders: false,
     keyGenerator: (req) => {
       const apiKey = extractApiKey(req);
@@ -88,10 +88,10 @@ const tierRateLimiters: Record<ApiTier, any> = {
     max: 20, // 20 requests per minute
     message: { 
       error: "rate_limit_exceeded",
-      message: "Developer tier allows 20 requests per minute. Upgrade at https://samlcheck.com/pricing",
-      tier: "developer"
+      // SECURITY: Generic message (don't reveal exact limits)
+      message: "Rate limit exceeded. Try again later or upgrade at samlcheck.com/pricing",
     },
-    standardHeaders: true,
+    standardHeaders: false, // SECURITY: Don't expose rate limit headers
     legacyHeaders: false,
     keyGenerator: (req) => extractApiKey(req) || ipKeyGenerator(req.ip || 'unknown'),
   }),
@@ -100,10 +100,10 @@ const tierRateLimiters: Record<ApiTier, any> = {
     max: 100, // 100 requests per minute
     message: { 
       error: "rate_limit_exceeded",
-      message: "Business tier allows 100 requests per minute.",
-      tier: "business"
+      // SECURITY: Generic message (don't reveal exact limits)
+      message: "Rate limit exceeded. Try again later.",
     },
-    standardHeaders: true,
+    standardHeaders: false, // SECURITY: Don't expose rate limit headers
     legacyHeaders: false,
     keyGenerator: (req) => extractApiKey(req) || ipKeyGenerator(req.ip || 'unknown'),
   }),
@@ -368,12 +368,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // ============ API KEY MANAGEMENT ROUTES ============
 
+  // SECURITY: Mutex to prevent race conditions in API key creation
+  const apiKeyCreationLocks = new Map<string, Promise<any>>();
+
   // POST /api/keys - Generate new API key (requires authentication)
   app.post('/api/keys', csrfProtection, isAuthenticated, async (req: any, res) => {
+    const userId = req.user.claims.sub;
+    const userEmail = req.user.claims.email;
+    
+    // SECURITY: Wait for any ongoing key creation for this user to complete
+    // This prevents race conditions where concurrent requests could both pass the limit check
+    while (apiKeyCreationLocks.has(userId)) {
+      await apiKeyCreationLocks.get(userId);
+    }
+    
+    // Create a promise that represents this user's key creation operation
+    let resolveLock: () => void;
+    const lockPromise = new Promise<void>((resolve) => { resolveLock = resolve; });
+    apiKeyCreationLocks.set(userId, lockPromise);
+    
     try {
-      const userId = req.user.claims.sub;
-      const userEmail = req.user.claims.email;
-      
       const validation = createApiKeySchema.safeParse(req.body);
       if (!validation.success) {
         return res.status(400).json({
@@ -386,7 +400,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const tier = await getUserTier(userId);
       const tierLimits = getTierLimits(tier);
       
-      // SECURITY: Count existing active API keys
+      // SECURITY: Count existing active API keys (atomic with lock)
       const existingKeys = await storage.getApiKeysByUserId(userId);
       
       // SECURITY: Enforce tier-based key limits (Free: 1, Developer: 1, Business: 3)
@@ -443,6 +457,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error creating API key:", error);
       res.status(500).json({ message: "Failed to create API key" });
+    } finally {
+      // SECURITY: Always release the lock when done
+      apiKeyCreationLocks.delete(userId);
+      resolveLock!();
     }
   });
 
@@ -488,6 +506,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           tier,
           status: subscription?.status || 'none',
           currentPeriodEnd: subscription?.currentPeriodEnd || null,
+        },
+        keyLimits: {
+          current: keys.length,
+          max: tierLimits.maxApiKeys,
         },
       });
     } catch (error) {
@@ -538,16 +560,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         // Check if quota exceeded
         if (currentUsage >= tierLimits.monthlyQuota) {
-          return res.status(200).json({
-            error: "quota_exceeded",
-            message: `You've used all ${tierLimits.monthlyQuota} requests for your ${tier} plan this month. Upgrade at https://samlcheck.com/pricing`,
+          // SECURITY: Log quota exceeded for monitoring
+          console.warn('[ABUSE_DETECTION] Monthly quota exceeded', {
+            apiKeyHash: hashApiKey(apiKey).substring(0, 16),
             tier,
-            limit: tierLimits.monthlyQuota,
             used: currentUsage,
+            limit: tierLimits.monthlyQuota,
+            timestamp: new Date().toISOString(),
+          });
+          
+          // SECURITY: Generic error message (don't reveal quota details)
+          return res.status(429).json({
+            error: "quota_exceeded",
+            message: "Monthly quota exceeded. Upgrade at samlcheck.com/pricing",
           });
         }
 
-        // Prepare usage data for response (will be updated after successful validation)
+        // Track usage internally (not exposed in API response)
         usageData = {
           used: currentUsage,
           limit: tierLimits.monthlyQuota,
@@ -591,30 +620,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Use same tier logic as above
         const usageTier = getApiKeyTier(apiKey) || 'free';
         const yearMonth = getCurrentYearMonth();
-        const newUsage = await storage.incrementMonthlyUsage(apiKey, yearMonth);
-        const tierLimits = getTierLimits(usageTier);
-        
-        // Update usage data with new count
-        usageData = {
-          used: newUsage,
-          limit: tierLimits.monthlyQuota,
-          remaining: tierLimits.monthlyQuota - newUsage,
-        };
-        tier = usageTier; // Update tier for response
+        await storage.incrementMonthlyUsage(apiKey, yearMonth);
       }
 
-      // Return validation result with usage stats (never includes raw XML)
-      return res.json({
-        ...result,
-        ...(usageData && {
-          usage: {
-            tier,
-            used_this_month: usageData.used,
-            limit: usageData.limit,
-            remaining: usageData.remaining,
-          },
-        }),
-      });
+      // SECURITY: Return validation result without quota details (never includes raw XML)
+      return res.json(result);
       
     } catch (error) {
       console.error("Validation error:", error instanceof Error ? error.message : "Unknown error");
@@ -677,12 +687,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Check if quota exceeded
       if (currentUsage >= tierLimits.monthlyQuota) {
-        return res.status(429).json({
-          error: "rate_limit_exceeded",
-          message: `You've used all ${tierLimits.monthlyQuota} requests for your ${tier} plan this month. Upgrade at https://samlcheck.com/pricing`,
+        // SECURITY: Log quota exceeded for monitoring
+        console.warn('[ABUSE_DETECTION] Monthly quota exceeded (generate-metadata)', {
+          apiKeyHash: hashApiKey(apiKey).substring(0, 16),
           tier,
-          limit: tierLimits.monthlyQuota,
           used: currentUsage,
+          limit: tierLimits.monthlyQuota,
+          timestamp: new Date().toISOString(),
+        });
+        
+        // SECURITY: Generic error message (don't reveal quota details)
+        return res.status(429).json({
+          error: "quota_exceeded",
+          message: "Monthly quota exceeded. Upgrade at samlcheck.com/pricing",
         });
       }
 
@@ -718,18 +735,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 </EntityDescriptor>`;
 
       // Increment usage counter after successful generation
-      const newUsage = await storage.incrementMonthlyUsage(apiKey, yearMonth);
+      await storage.incrementMonthlyUsage(apiKey, yearMonth);
       
-      // Return generated XML with usage stats
+      // SECURITY: Return generated XML without quota details
       return res.json({
         status: "success",
         generated_xml: generatedXml,
-        usage: {
-          tier,
-          used_this_month: newUsage,
-          limit: tierLimits.monthlyQuota,
-          remaining: tierLimits.monthlyQuota - newUsage,
-        },
       });
 
     } catch (error) {
