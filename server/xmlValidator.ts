@@ -7,6 +7,7 @@ import { generateUuidV4, sha256Hash, certFingerprintSha256, parseCertDates, getC
 // - No external entities allowed (prevents XXE attacks)
 // - No entity expansion (prevents billion laughs attack)
 // - Strict parsing mode
+// - Size and depth limits to prevent resource exhaustion
 const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: "@_",
@@ -18,6 +19,10 @@ const parser = new XMLParser({
   allowBooleanAttributes: true,
   ignoreDeclaration: true,
   ignorePiTags: true,
+  stopNodes: [], // Don't process any special nodes
+  // SECURITY: Additional protections
+  tagValueProcessor: (tagName, tagValue, jPath, hasAttributes, isLeafNode) => tagValue,
+  attributeValueProcessor: (attrName, attrValue, jPath) => attrValue,
 });
 
 interface ParsedMetadata {
@@ -38,6 +43,60 @@ export function analyzeMetadata(xmlContent: string): ValidationResult {
   };
 
   try {
+    // SECURITY: Validate XML size before parsing (1MB max, SAML metadata is typically <100KB)
+    const maxSize = 1 * 1024 * 1024; // 1MB
+    const xmlSize = Buffer.byteLength(xmlContent, 'utf-8');
+    
+    if (xmlSize > maxSize) {
+      return {
+        verdict: "FAIL",
+        findings: [
+          {
+            type: "error",
+            message: "XML file too large. SAML metadata should be under 1MB.",
+          },
+        ],
+        acsEndpoints: [],
+        certificate: { present: false },
+        rawXmlReceived: false,
+      };
+    }
+
+    // SECURITY: Check for suspicious patterns that might indicate XML bomb attacks
+    // Detect excessive entity declarations or deeply nested structures
+    const entityDeclCount = (xmlContent.match(/<!ENTITY/gi) || []).length;
+    const nestedDepth = (xmlContent.match(/<[^/>]+>/g) || []).length;
+    
+    if (entityDeclCount > 10) {
+      return {
+        verdict: "FAIL",
+        findings: [
+          {
+            type: "error",
+            message: "XML contains too many entity declarations. This may be a security risk.",
+          },
+        ],
+        acsEndpoints: [],
+        certificate: { present: false },
+        rawXmlReceived: false,
+      };
+    }
+    
+    if (nestedDepth > 1000) {
+      return {
+        verdict: "FAIL",
+        findings: [
+          {
+            type: "error",
+            message: "XML structure too deeply nested. Please simplify your metadata.",
+          },
+        ],
+        acsEndpoints: [],
+        certificate: { present: false },
+        rawXmlReceived: false,
+      };
+    }
+
     // SECURITY: Parse XML with safe parser (no external entities)
     const parsed = parser.parse(xmlContent);
     

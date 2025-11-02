@@ -34,12 +34,14 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
 
 // SECURITY: Configure multer to use memory storage only
 // Files are NEVER written to disk
+// SECURITY: 1MB limit (SAML metadata is typically <100KB, this prevents memory exhaustion)
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB limit
+    fileSize: 1 * 1024 * 1024, // 1MB limit (prevents XML bomb memory exhaustion)
   },
   fileFilter: (req, file, cb) => {
+    // SECURITY: Only accept XML MIME types
     if (file.mimetype === "text/xml" || file.mimetype === "application/xml" || file.originalname.endsWith(".xml")) {
       cb(null, true);
     } else {
