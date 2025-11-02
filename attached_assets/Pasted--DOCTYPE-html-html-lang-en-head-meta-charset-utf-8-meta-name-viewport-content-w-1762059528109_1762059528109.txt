@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+
+  <title>How to Validate a SAML Metadata File (Step-by-Step) | samlcheck.com</title>
+
+  <meta name="description"
+        content="Learn how to validate a SAML metadata XML file before enabling SSO. Check ACS URLs, certificates, bindings, and NameID format using the SAMLCheck validator.">
+
+  <link rel="canonical" href="https://www.samlcheck.com/saml-metadata-validation-guide"/>
+
+  <meta property="og:title" content="How to Validate a SAML Metadata File (Step-by-Step)"/>
+  <meta property="og:description"
+        content="Before you turn on SSO, validate your SAML metadata. This guide explains what to check: ACS URL, entityID, NameIDFormat, certificates, and bindings."/>
+  <meta property="og:type" content="article"/>
+  <meta property="og:url" content="https://www.samlcheck.com/saml-metadata-validation-guide"/>
+  <meta property="og:site_name" content="samlcheck.com"/>
+
+  <meta name="twitter:card" content="summary"/>
+  <meta name="twitter:title" content="How to Validate a SAML Metadata File (Step-by-Step)"/>
+  <meta name="twitter:description"
+        content="Use the SAMLCheck validator to verify your SAML metadata XML, catch expired certs, and prevent SSO outages."/>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "How to Validate a SAML Metadata File (Step-by-Step)",
+    "about": "SAML metadata validation, SSO setup, SAML configuration checking",
+    "description": "Step-by-step guide for validating SAML metadata XML. Learn how to catch common issues like invalid ACS URLs, expired certificates, or missing NameID formats before enabling SSO.",
+    "author": {
+      "@type": "Organization",
+      "name": "samlcheck.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "samlcheck.com"
+    },
+    "mainEntityOfPage": "https://www.samlcheck.com/saml-metadata-validation-guide",
+    "url": "https://www.samlcheck.com/saml-metadata-validation-guide"
+  }
+  </script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Inter", Roboto, sans-serif;
+      max-width: 800px;
+      margin: 2rem auto;
+      padding: 0 1rem 4rem;
+      line-height: 1.55;
+      color: #1a1a1a;
+    }
+    h1, h2, h3 {
+      color: #111;
+      line-height: 1.2;
+      font-weight: 600;
+    }
+    h1 { font-size: 1.9rem; margin-bottom: 0.75rem; }
+    h2 { font-size: 1.25rem; margin-top: 2rem; margin-bottom: 0.5rem; }
+    h3 { font-size: 1rem; margin-top: 1.25rem; margin-bottom: 0.5rem; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+      font-size: 0.9rem;
+      background: #f5f5f5;
+      padding: 0.15rem 0.35rem;
+      border-radius: 4px;
+    }
+    pre {
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.8rem;
+      line-height: 1.4;
+      padding: 1rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      box-shadow: 0 20px 35px -10px rgba(15,23,42,0.6);
+    }
+    a {
+      color: #2563eb;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    .cta-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1rem 1rem 0.5rem;
+      margin-top: 2rem;
+    }
+    .cta-box h3 {
+      margin-top: 0;
+    }
+    .inline-list {
+      margin: 0.5rem 0 1rem;
+      padding-left: 1.25rem;
+    }
+    .inline-list li {
+      margin-bottom: 0.4rem;
+    }
+    footer {
+      margin-top: 4rem;
+      font-size: 0.8rem;
+      color: #6b7280;
+      text-align: center;
+    }
+    .try-box {
+      border-left: 4px solid #2563eb;
+      background: #eef2ff;
+      color: #1e1e3a;
+      padding: 1rem 1rem .75rem;
+      border-radius: 4px;
+      margin: 2rem 0;
+      font-size: .9rem;
+      line-height: 1.4;
+    }
+    .checklist {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 1rem 1rem 0.5rem;
+      margin-top: 1.5rem;
+    }
+    .checklist h3 {
+      margin-top: 0;
+    }
+    .checklist ul {
+      padding-left: 1.25rem;
+      margin-top: .5rem;
+    }
+    .checklist ul li {
+      margin-bottom: .4rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>How to Validate a SAML Metadata File (Step-by-Step)</h1>
+
+  <p>
+    Before you flip on SSO for your users, you should always validate the SAML metadata XML.
+    One bad URL or expired certificate can break login for your entire company.
+  </p>
+
+  <p>
+    This guide shows you how to check a SAML metadata file, what to look for,
+    and how to fix common problems like invalid ACS URLs, wrong <code>entityID</code>,
+    or missing <code>NameIDFormat</code>.
+  </p>
+
+  <div class="cta-box">
+    <h3>Need to validate metadata right now?</h3>
+    <p>
+      You can paste your metadata XML into the
+      <a href="/">SAML Metadata Validator</a> on samlcheck.com
+      and instantly get warnings about URLs, bindings, certificates, and NameID formats.
+    </p>
+  </div>
+
+  <h2>1. Get your SAML metadata file</h2>
+
+  <p>
+    You’ll usually get metadata from one of these places:
+  </p>
+
+  <ul class="inline-list">
+    <li><strong>Your app (Service Provider / SP)</strong>: You generate the SP metadata that describes your service.</li>
+    <li><strong>Your Identity Provider (IdP)</strong>: Okta, Azure AD, ADFS, Ping, etc. will provide IdP metadata for you to import.</li>
+  </ul>
+
+  <p>
+    SP metadata tells the IdP: “Here’s where to send login responses, here’s my certificate, here’s how I want NameID.”
+    IdP metadata tells you: “Here’s where to send AuthnRequests, here’s the cert we’ll sign with.”
+  </p>
+
+  <p>
+    If you don’t have SP metadata yet, you can generate it using the
+    <a href="/saml-metadata-generator">SAML Metadata Generator</a>
+    and then validate it before giving it to an IdP.
+  </p>
+
+  <h2>2. Paste the metadata into a validator</h2>
+
+  <p>
+    Open <a href="/">the SAML Metadata Validator</a>.
+    Paste in the full XML that looks roughly like this:
+  </p>
+
+  <pre><code>&lt;EntityDescriptor
+    xmlns="urn:oasis:names:tc:SAML:2.0:metadata"
+    entityID="https://app.example.com/saml/sp"&gt;
+
+  &lt;SPSSODescriptor
+      protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol"
+      AuthnRequestsSigned="false"
+      WantAssertionsSigned="true"&gt;
+
+    &lt;AssertionConsumerService
+        Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+        Location="https://app.example.com/saml/acs"
+        index="1"
+        isDefault="true" /&gt;
+
+    &lt;NameIDFormat&gt;
+      urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress
+    &lt;/NameIDFormat&gt;
+
+    &lt;KeyDescriptor use="signing"&gt;
+      &lt;KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#"&gt;
+        &lt;X509Data&gt;
+          &lt;X509Certificate&gt;
+            MIID...etc...
+          &lt;/X509Certificate&gt;
+        &lt;/X509Data&gt;
+      &lt;/KeyInfo&gt;
+    &lt;/KeyDescriptor&gt;
+
+  &lt;/SPSSODescriptor&gt;
+&lt;/EntityDescriptor&gt;
+</code></pre>
+
+  <p>
+    When you run validation, you should see something like:
+  </p>
+
+  <ul class="inline-list">
+    <li><strong>Valid XML structure</strong>: The parser could read it.</li>
+    <li><strong>ACS URL present</strong>: The AssertionConsumerService Location is set.</li>
+    <li><strong>Certificate found</strong>: There is an <code>X509Certificate</code> block.</li>
+    <li><strong>NameIDFormat present</strong>: It’s clear how the user identifier is sent (email, persistent, etc.).</li>
+  </ul>
+
+  <div class="try-box">
+    <strong>Try it yourself:</strong><br/>
+    Paste your XML into the <a href="/">SAML Metadata Validator</a> now.
+    If you see red or yellow warnings, fix those before you give the file to an IdP
+    or before you enable SSO for real users.
+  </div>
+
+  <h2>3. Review the important fields</h2>
+
+  <h3>AssertionConsumerService (ACS) URL</h3>
+  <p>
+    This is where the Identity Provider will POST the SAML response after a successful login.
+    If this URL is wrong, users will authenticate successfully… and still not get signed in.
+  </p>
+  <p>
+    Check that it:
+  </p>
+  <ul class="inline-list">
+    <li>Matches what your app is actually expecting</li>
+    <li>Is HTTPS, not HTTP</li>
+    <li>Is not pointing at localhost or a dev tunnel, unless this is intended for testing only</li>
+  </ul>
+
+  <h3>entityID</h3>
+  <p>
+    The <code>entityID</code> is the unique identifier for your Service Provider.
+    The Identity Provider will often treat this as the “audience” it’s issuing assertions for.
+  </p>
+  <p>
+    If your entityID in metadata doesn’t match what’s configured on the IdP side, you’ll get
+    errors like “Audience mismatch” or “Invalid Recipient.”
+  </p>
+
+  <h3>NameIDFormat</h3>
+  <p>
+    This tells the IdP what identifier to send for the user.
+    Common values:
+  </p>
+  <ul class="inline-list">
+    <li><code>urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress</code> (send their email)</li>
+    <li><code>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</code> (stable opaque ID)</li>
+  </ul>
+  <p>
+    If your app expects an email but the IdP sends a random persistent GUID, login may “succeed”
+    but your app won’t know what account to attach it to.
+  </p>
+
+  <h3>Certificate / KeyDescriptor</h3>
+  <p>
+    The certificate in your metadata is how trust is established.
+    Many IdPs will refuse to send assertions if the cert is expired, missing, or different from what they expect.
+  </p>
+  <p>
+    You want to confirm:
+  </p>
+  <ul class="inline-list">
+    <li>The certificate is present</li>
+    <li>The certificate is not expired</li>
+    <li>The certificate actually matches the one you control</li>
+  </ul>
+
+  <div class="checklist">
+    <h3>Checklist: If validation shows errors</h3>
+    <ul>
+      <li><strong>ACS URL mismatch?</strong> Update your AssertionConsumerService Location to the correct login callback URL for your app.</li>
+      <li><strong>Missing NameIDFormat?</strong> Add one that your app understands (usually an email-based format).</li>
+      <li><strong>Expired certificate?</strong> Replace the <code>X509Certificate</code> block with a fresh public cert.</li>
+      <li><strong>HTTP binding mismatch?</strong> Make sure your Binding matches what the IdP supports: most modern setups = HTTP-POST.</li>
+    </ul>
+  </div>
+
+  <h2>4. Fix, regenerate, and re-validate</h2>
+
+  <p>
+    You basically want this loop:
+  </p>
+
+  <ol class="inline-list">
+    <li>Generate or edit metadata</li>
+    <li>Validate it</li>
+    <li>Fix anything red/yellow</li>
+    <li>Validate one more time</li>
+  </ol>
+
+  <p>
+    For generating clean Service Provider metadata, you don’t have to hand-write XML.
+    You can use the <a href="/saml-metadata-generator">SAML Metadata Generator</a>
+    to build SP metadata from form fields (ACS URL, EntityID, certificate, NameID format, etc.)
+    and then immediately run that through the validator.
+  </p>
+
+  <p>
+    This workflow removes all the “Why is SSO broken?” guessing when you hand your file to an enterprise customer or upload it into Okta.
+  </p>
+
+  <h2>5. Before you enable SSO for real users</h2>
+
+  <p>
+    Here’s the safe checklist you should hit before you toggle SSO on in production:
+  </p>
+
+  <ul class="inline-list">
+    <li>Does the ACS URL in metadata match your actual login callback endpoint?</li>
+    <li>Is the certificate current and not about to expire?</li>
+    <li>Does the NameID format match what your app expects?</li>
+    <li>Did you confirm HTTPS everywhere?</li>
+    <li>Did you re-run validation after changes?</li>
+  </ul>
+
+  <p>
+    This is the difference between “SSO worked first try” and “we woke up to a flood of tickets.”
+  </p>
+
+  <div class="cta-box">
+    <h3>Validate now, not during the outage</h3>
+    <p>
+      Paste your metadata into the
+      <a href="/">SAML Metadata Validator</a>
+      and fix issues before you flip the switch.
+    </p>
+    <p>
+      You can also generate new SP metadata at
+      <a href="/saml-metadata-generator">/saml-metadata-generator</a>
+      if you need a clean file.
+    </p>
+  </div>
+
+  <h2>6. Summary</h2>
+
+  <p>
+    SAML metadata is the contract between your app (Service Provider) and the Identity Provider.
+    If that contract is wrong — wrong ACS URL, wrong entityID, expired cert — SSO will fail.
+  </p>
+
+  <p>
+    The safest rollout path is:
+    generate metadata → validate it → fix → validate again → then hand it to the IdP.
+  </p>
+
+  <p>
+    You can handle that flow with two free tools:
+    the <a href="/">SAML Metadata Validator</a> and the
+    <a href="/saml-metadata-generator">SAML Metadata Generator</a>.
+  </p>
+
+  <footer>
+    samlcheck.com — SAML Metadata Validation, Generation, and Monitoring
+  </footer>
+
+</body>
+</html>
