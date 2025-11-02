@@ -22,8 +22,24 @@ export default function Home() {
   const { toast } = useToast();
 
   // Clear any previous validation results to ensure fresh validation
+  // Check if we have pasted XML from the generator
   useEffect(() => {
     sessionStorage.removeItem("validationResult");
+    
+    // Check for XML from metadata generator
+    const pastedXml = sessionStorage.getItem("pastedXml");
+    if (pastedXml) {
+      setXmlText(pastedXml);
+      setActiveTab("paste");
+      sessionStorage.removeItem("pastedXml");
+    }
+    
+    // Check URL params for tab selection
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get("tab");
+    if (tab === "paste") {
+      setActiveTab("paste");
+    }
   }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

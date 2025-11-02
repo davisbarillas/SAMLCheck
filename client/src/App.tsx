@@ -8,6 +8,7 @@ import Results from "@/pages/Results";
 import Privacy from "@/pages/Privacy";
 import Dashboard from "@/pages/Dashboard";
 import Pricing from "@/pages/Pricing";
+import MetadataGenerator from "@/pages/MetadataGenerator";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -17,6 +18,7 @@ function Router() {
       <Route path="/results" component={Results} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/pricing" component={Pricing} />
+      <Route path="/saml-metadata-generator" component={MetadataGenerator} />
       <Route path="/privacy" component={Privacy} />
       <Route component={NotFound} />
     </Switch>

@@ -28,6 +28,11 @@ export function Header() {
             <span className="text-xl font-bold tracking-tight">SAMLCheck</span>
           </Link>
           <div className="flex items-center gap-4">
+            <Link href="/saml-metadata-generator">
+              <Button variant="ghost" size="sm" data-testid="link-generator">
+                Generator
+              </Button>
+            </Link>
             <Link href="/pricing">
               <Button variant="ghost" size="sm" data-testid="link-pricing">
                 Pricing
