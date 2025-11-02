@@ -30,16 +30,17 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 
 ### Feature Specifications
 - **Anonymous Validation:** Anyone can validate SAML XML without creating an account (10 validations/hour per IP)
-- **API Access:** Programmatic validation via API keys for power users
-  - **Tiered Plans:** Free (50/month, 5/min), Pro (1000/month, 20/min), Unlimited (10000/month, 100/min)
+- **API Access:** Programmatic validation and generation via API keys for power users
+  - **Tiered Plans:** Free (50/month, 5/min), Developer (5000/month, 20/min), Business (10000/month, 100/min)
+  - **API Endpoints:** Both /api/validate and /api/generate-metadata count toward same monthly quota
   - **Monthly Quotas:** Automatic reset on 1st of each month with usage tracking
   - **Rate Limiting:** Per-tier minute-based limits plus IP-based throttling for invalid keys
   - **Usage Stats:** Real-time quota tracking in API responses (tier, used, limit, remaining)
   - **Security:** Hashed API key storage, key rotation attack prevention via IP-based rate limiting
   - **Header Support:** Both X-API-Key and Authorization: Bearer <key> accepted
 - **Stripe Subscriptions:** Monthly subscription tiers with automatic billing and tier enforcement
-  - **Pro Plan:** $15/month for 1,000 validations/month and 20 requests/minute
-  - **Unlimited Plan:** $30/month for 10,000 validations/month and 100 requests/minute
+  - **Developer Plan:** $5/month for 5,000 validations/month and 20 requests/minute
+  - **Business Plan:** $15/month for 10,000 validations/month and 100 requests/minute
   - **Stripe Checkout:** Hosted payment flow for subscription creation
   - **Webhook Integration:** Automatic tier updates on subscription lifecycle events (created/updated/cancelled)
   - **Status Enforcement:** Only active subscriptions grant paid tier privileges (cancelled/past_due default to free)
@@ -48,7 +49,7 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - Secure XML parsing with XXE protection
 - Entity ID extraction, ACS endpoint validation, certificate parsing, and expiration checking
 - PASS/WARN/FAIL verdict system
-- Stripe payment integration for PDF reports ($9.99 one-time)
+- Stripe payment integration for PDF reports ($2.99 one-time)
 - PDF audit report downloads and email confirmations
 - Comprehensive security hardening including Helmet middleware, HTTPS enforcement, rate limiting, and email validation
 
@@ -89,15 +90,15 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **Implementation:** Environment-aware CSP configuration in server/index.ts
 - **Headers:** script-src, style-src, img-src, connect-src, font-src, object-src, base-uri, form-action, frame-ancestors configured
 
-#### Tiered API Access & Rate Limiting (October 2025)
+#### Tiered API Access & Rate Limiting (October 2025, Updated November 2025)
 - **Database Schema:** `api_key_usage` table with (apiKeyHash, yearMonth, usageCount) and unique constraint on (apiKeyHash, yearMonth)
 - **Hashed Storage:** API keys hashed with SHA-256 before storage to prevent plaintext exposure
 - **Monthly Quota Reset:** Usage keys use pattern "hashedKey:YYYY-MM" for automatic reset on 1st of each month
-- **Tier Configuration:** Demo keys (demo-free, demo-pro, demo-unlimited) for testing with tier-specific limits
+- **Tier Configuration:** Demo keys (demo-free, demo-developer, demo-business) for testing with tier-specific limits
 - **Default Tier:** Non-demo API keys default to 'free' tier (50/month quota, 5/min rate limit)
 - **Rate Limiting Architecture:**
   - **Anonymous Users:** 10 requests/hour per IP (via anonymousValidateLimiter)
-  - **Valid API Keys:** Tier-based limits (free: 5/min, pro: 20/min, unlimited: 100/min)
+  - **Valid API Keys:** Tier-based limits (free: 5/min, developer: 20/min, business: 100/min)
   - **Invalid API Keys:** IPv6-safe IP-based rate limiting using `ipKeyGenerator()` to prevent key rotation attacks
 - **Middleware Order:** csrfProtection → anonymousValidateLimiter → tierBasedRateLimiter → optionalAuth
   - Rate limiting occurs BEFORE authentication to throttle invalid keys
@@ -106,10 +107,10 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **IPv6 Safety:** All rate limiters use `ipKeyGenerator(req.ip)` helper from express-rate-limit library for IPv6 address normalization
 - **Tier Enforcement:** `getUserTier()` checks `subscription.status === 'active'` before granting paid privileges (security fix Oct 2025)
 
-#### Dashboard Usage Tracking UI (October 2025)
+#### Dashboard Usage Tracking UI (October 2025, Updated November 2025)
 - **Real-Time Usage Display:** Dashboard at `/dashboard` shows live quota consumption for each API key
 - **Visual Components:**
-  - **Tier Badges:** Color-coded badges (FREE/PRO/UNLIMITED) indicate current plan level
+  - **Tier Badges:** Color-coded badges (FREE/DEVELOPER/BUSINESS) indicate current plan level
   - **Monthly Usage:** Displays current usage vs. limit (e.g., "3 / 50 requests")
   - **Progress Bars:** Visual quota consumption with color-coded warnings (green → yellow at 80% → red when exceeded)
   - **Rate Limits:** Shows requests-per-minute allowance for each tier (5/20/100 req/min)
@@ -118,16 +119,17 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
 - **Storage Layer:** New `getMonthlyUsageByHash()` method queries usage by hashed API key for secure tracking
 - **Subscription Display:** Dashboard shows current subscription plan (sourced from API, not inferred from keys) with upgrade/manage buttons
 
-#### Stripe Subscription Integration (October 2025)
+#### Stripe Subscription Integration (October 2025, Updated November 2025)
 - **Database Schema:** `subscriptions` table with (userId, tier, stripeCustomerId, stripeSubscriptionId, status, currentPeriodEnd)
-- **Checkout Flow:** POST /api/create-subscription-checkout creates Stripe Checkout sessions for Pro ($15) and Unlimited ($30) plans
+- **Checkout Flow:** POST /api/create-subscription-checkout creates Stripe Checkout sessions for Developer ($5) and Business ($15) plans
 - **Webhook Handler:** POST /api/stripe-webhook processes subscription lifecycle events with signature verification
   - **checkout.session.completed:** Creates subscription record with active status
   - **customer.subscription.updated:** Updates tier, status, and currentPeriodEnd
   - **customer.subscription.deleted:** Marks subscription as cancelled (tier downgrades via status enforcement)
 - **Tier Enforcement:** getUserTier() only grants paid privileges when `subscription.status === 'active'`
 - **Security:** Webhook signature verification, hashed userId storage, subscription status gating
-- **UI:** /pricing page shows tier comparison, Dashboard shows current plan with upgrade/manage CTAs
+- **UI:** /pricing page shows tier comparison with FAQ section, Dashboard shows current plan with upgrade/manage CTAs
+- **Pricing Structure (November 2025):** Developer tier lowered to $5 (from $15) and Business tier to $15 (from $30) to encourage broader adoption
 
 #### SEO Optimization (November 2025)
 - **Meta Tags (client/index.html):**
