@@ -2,8 +2,10 @@ import express, { type Request, Response, NextFunction } from "express";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import path from "path";
+import fs from "fs";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { getMetadataForRoute, injectMetaTags } from "./seoMetadata";
 
 const app = express();
 
@@ -201,9 +203,35 @@ app.use((req, res, next) => {
   // setting up all the other routes so the catch-all route
   // doesn't interfere with the other routes
   if (app.get("env") === "development") {
-    await setupVite(app, server);
+    // Development: Import the modified setupVite that includes SEO injection
+    const { setupViteWithSEO } = await import("./viteWithSEO");
+    await setupViteWithSEO(app, server);
   } else {
-    serveStatic(app);
+    // Production: Custom HTML serving with SEO injection instead of static serving
+    const distPath = path.resolve(import.meta.dirname, "public");
+    
+    // Serve static assets (CSS, JS, images, etc.)
+    app.use(express.static(distPath));
+    
+    // For all HTML routes, serve index.html with injected metadata
+    app.use("*", (req, res) => {
+      const indexPath = path.resolve(distPath, "index.html");
+      
+      fs.readFile(indexPath, 'utf-8', (err, html) => {
+        if (err) {
+          return res.status(500).send("Error loading page");
+        }
+
+        // Get metadata for this route
+        const metadata = getMetadataForRoute(req.path);
+        
+        // Inject the metadata
+        const transformedHtml = injectMetaTags(html, metadata);
+        
+        // Send the transformed HTML
+        res.status(200).set({ "Content-Type": "text/html" }).end(transformedHtml);
+      });
+    });
   }
 
   // ALWAYS serve the app on the port specified in the environment variable PORT
