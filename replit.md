@@ -44,7 +44,7 @@ The frontend uses React 18 with TypeScript, Wouter for routing, and Shadcn UI co
   - **Data Protection:** Sensitive data sanitization in logs ([REDACTED] for keys/passwords/tokens), raw XML never logged, in-memory-only file processing (never written to disk)
   - **API Security:** Generic error messages to prevent information leakage, tier-based API key limits with mutex locking (prevents race conditions), IP-based invalid key rate limiting
 - **Abuse Prevention:** Tier-based API key limits (Free: 1 key, Developer: 1 key, Business: 3 keys) with server-side enforcement and mutex locking to prevent race conditions. Generic error messages across all API endpoints prevent information leakage to attackers. Server-side logging of suspicious patterns (quota exceeded, key limit attempts) for monitoring without exposing details to clients.
-- **SEO Optimization:** Includes meta tags, Open Graph, Twitter Card, Structured Data (WebApplication, FAQ Schema), static SEO files (`robots.txt`, `sitemap.xml`), dynamic page titles, and educational content hub (`/what-is-saml-metadata`, `/saml-metadata-validation-guide`, `/common-saml-metadata-errors`) with production-ready SEO meta tag restoration, cross-linking strategy, and multiple CTAs to validator and generator for improved search visibility and user understanding.
+- **SEO Optimization:** Server-side meta tag injection system that serves unique title, description, and canonical URL for each route. This prevents Google from treating all pages as duplicates and ensures proper indexing. Uses simple, natural title tags (reverted from keyword-stuffed versions that caused ranking penalties). Includes static SEO files (`robots.txt`, `sitemap.xml`), and educational content hub (`/what-is-saml-metadata`, `/saml-metadata-validation-guide`, `/common-saml-metadata-errors`) for improved search visibility and user understanding.
 
 ### System Design Choices
 - **In-Memory Processing:** All sensitive data processing occurs in memory without persistent storage.
@@ -88,3 +88,34 @@ The application uses Google Analytics 4 to track user engagement and conversion 
 - **initiate_pdf_purchase**: Start PDF checkout flow
 - **download_pdf_report**: Complete PDF download
 - **initiate_subscription**: Start subscription upgrade (developer/business tier)
+
+## Recent Changes
+
+### SEO Fix (November 6, 2025)
+**Problem:** Site dropped from Google page 2 to nowhere after SEO "improvements" that added keyword-stuffed title tags and hardcoded canonical URLs pointing all pages to the homepage.
+
+**Root Cause:** 
+- Title changed from simple "SSO Metadata Validator - Secure SAML Validation Tool" to keyword-stuffed "SAML Metadata Validator – Free XML Checker | samlcheck.com"
+- Single hardcoded canonical tag (`https://www.samlcheck.com/`) in `client/index.html` caused Google to treat all pages as duplicates of homepage
+- Since the app is client-rendered SPA, Google saw identical HTML for every route
+
+**Solution Implemented:**
+1. Reverted to original simple, natural title tag
+2. Removed hardcoded canonical tags and structured data from `client/index.html`
+3. Created server-side metadata injection system (`server/seoMetadata.ts`) that serves unique title, description, and canonical URL for each route
+4. Implemented in both development (via `server/viteWithSEO.ts`) and production (via Express middleware in `server/index.ts`)
+
+**Technical Details:**
+- `getMetadataForRoute()` maps pathname → unique metadata
+- `injectMetaTags()` replaces placeholder content in HTML
+- Development: Vite transform hook injects metadata before serving
+- Production: Express middleware reads index.html, injects metadata, serves transformed HTML
+- Each route now has self-referencing canonical tag preventing duplicate content issues
+
+**Next Steps for Recovery:**
+1. In Google Search Console, go to "Pages" → "Not indexed" → Click "Page with redirect"
+2. Select all affected URLs (HTTP versions will show as redirects - this is normal and expected)
+3. Click "Request indexing" for each unique page path (/, /pricing, /dashboard, /saml-metadata-generator, etc.)
+4. Monitor "Coverage" report over next 2-4 weeks for re-indexing progress
+5. HTTP → HTTPS redirects are intentional and safe to ignore
+6. Focus on getting unique content pages indexed (educational guides, pricing, generator)
