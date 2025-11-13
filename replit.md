@@ -91,31 +91,34 @@ The application uses Google Analytics 4 to track user engagement and conversion 
 
 ## Recent Changes
 
-### SEO Fix (November 6, 2025)
-**Problem:** Site dropped from Google page 2 to nowhere after SEO "improvements" that added keyword-stuffed title tags and hardcoded canonical URLs pointing all pages to the homepage.
+### SEO Fix - Production Issue Resolved (November 13, 2025)
 
-**Root Cause:** 
-- Title changed from simple "SSO Metadata Validator - Secure SAML Validation Tool" to keyword-stuffed "SAML Metadata Validator – Free XML Checker | samlcheck.com"
-- Single hardcoded canonical tag (`https://www.samlcheck.com/`) in `client/index.html` caused Google to treat all pages as duplicates of homepage
-- Since the app is client-rendered SPA, Google saw identical HTML for every route
+**Original Problem:** Site dropped from Google page 2 to nowhere after SEO "improvements" that added keyword-stuffed title tags and hardcoded canonical URLs pointing all pages to the homepage.
 
-**Solution Implemented:**
-1. Reverted to original simple, natural title tag
-2. Removed hardcoded canonical tags and structured data from `client/index.html`
-3. Created server-side metadata injection system (`server/seoMetadata.ts`) that serves unique title, description, and canonical URL for each route
-4. Implemented in both development (via `server/viteWithSEO.ts`) and production (via Express middleware in `server/index.ts`)
+**Initial Fix (November 6):**
+- Created server-side metadata injection system
+- Worked in development but NOT in production
+- Published 6 days ago but rankings didn't recover
 
-**Technical Details:**
-- `getMetadataForRoute()` maps pathname → unique metadata
-- `injectMetaTags()` replaces placeholder content in HTML
-- Development: Vite transform hook injects metadata before serving
-- Production: Express middleware reads index.html, injects metadata, serves transformed HTML
-- Each route now has self-referencing canonical tag preventing duplicate content issues
+**Production Issue Found (November 13):**
+The `express.static` middleware was serving `index.html` directly in production, bypassing the SEO metadata injection middleware. This is why `/pricing` and other pages still showed homepage metadata on the live site.
 
-**Next Steps for Recovery:**
-1. In Google Search Console, go to "Pages" → "Not indexed" → Click "Page with redirect"
-2. Select all affected URLs (HTTP versions will show as redirects - this is normal and expected)
-3. Click "Request indexing" for each unique page path (/, /pricing, /dashboard, /saml-metadata-generator, etc.)
-4. Monitor "Coverage" report over next 2-4 weeks for re-indexing progress
-5. HTTP → HTTPS redirects are intentional and safe to ignore
-6. Focus on getting unique content pages indexed (educational guides, pricing, generator)
+**Final Fix Implemented:**
+- Added `{ index: false }` option to `express.static()` configuration in `server/index.ts` (line 218-220)
+- This prevents static middleware from serving index.html
+- Forces all HTML requests through the catch-all route that properly injects unique SEO metadata
+- **Development server verified:** Each route now serves unique title, description, and canonical tag
+- **Architect reviewed:** Production code confirmed correct
+- **Ready for deployment:** Next publish will have working SEO metadata injection
+
+**Technical Architecture:**
+- `server/seoMetadata.ts` - Maps routes to unique metadata
+- Development: `server/viteWithSEO.ts` - Vite plugin injects metadata during dev
+- Production: `server/index.ts` lines 213-234 - Express middleware reads index.html, injects metadata per route, serves transformed HTML
+- Each route has self-referencing canonical tag (e.g., `/pricing` canonical points to `/pricing`, not homepage)
+
+**After Next Deployment:**
+1. Verify live site: `curl -s https://www.samlcheck.com/pricing | grep canonical` should show `/pricing`
+2. Google Search Console → Pages → Not indexed → Request indexing for all unique pages
+3. Monitor "Coverage" report over 2-4 weeks for re-indexing
+4. HTTP → HTTPS redirects are normal security behavior (ignore those)
