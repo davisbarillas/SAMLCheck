@@ -210,8 +210,11 @@ app.use((req, res, next) => {
     // Production: Custom HTML serving with SEO injection instead of static serving
     const distPath = path.resolve(import.meta.dirname, "public");
     
-    // Serve static assets (CSS, JS, images, etc.)
-    app.use(express.static(distPath));
+    // Serve static assets (CSS, JS, images, etc.) but NOT index.html
+    // SECURITY & SEO: index.html must be served via catch-all route below for metadata injection
+    app.use(express.static(distPath, {
+      index: false, // Prevent serving index.html from static middleware
+    }));
     
     // For all HTML routes, serve index.html with injected metadata
     app.use("*", (req, res) => {
