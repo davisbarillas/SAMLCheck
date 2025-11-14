@@ -91,34 +91,36 @@ The application uses Google Analytics 4 to track user engagement and conversion 
 
 ## Recent Changes
 
-### SEO Fix - Production Issue Resolved (November 13, 2025)
+### Critical Production Bug Fix (November 14, 2025)
 
-**Original Problem:** Site dropped from Google page 2 to nowhere after SEO "improvements" that added keyword-stuffed title tags and hardcoded canonical URLs pointing all pages to the homepage.
+**Problem Discovered:** Site timing out on all HTML and API routes in production for 6+ days. Static files (robots.txt) worked, but all dynamic routes hung indefinitely, preventing user access and Google indexing.
 
-**Initial Fix (November 6):**
-- Created server-side metadata injection system
-- Worked in development but NOT in production
-- Published 6 days ago but rankings didn't recover
+**Root Cause:** Express error handler middleware was registered BEFORE the production HTML serving middleware (lines 194-200 in old code). In Express, error handlers (4-parameter middleware) must be registered LAST in the middleware chain. The misplaced error handler was intercepting all requests, and the `throw err;` statement was crashing the server silently.
 
-**Production Issue Found (November 13):**
-The `express.static` middleware was serving `index.html` directly in production, bypassing the SEO metadata injection middleware. This is why `/pricing` and other pages still showed homepage metadata on the live site.
+**Fix Applied:**
+1. Moved error handler to END of middleware chain (after production serving setup on lines 235-245)
+2. Removed `throw err;` statement that was causing silent server crashes
+3. Added proper error logging without re-throwing
 
-**Final Fix Implemented:**
-- Added `{ index: false }` option to `express.static()` configuration in `server/index.ts` (line 218-220)
-- This prevents static middleware from serving index.html
-- Forces all HTML requests through the catch-all route that properly injects unique SEO metadata
-- **Development server verified:** Each route now serves unique title, description, and canonical tag
-- **Architect reviewed:** Production code confirmed correct
-- **Ready for deployment:** Next publish will have working SEO metadata injection
+**Verification:**
+- ✅ Development server tested: Homepage and pricing pages load with unique SEO metadata
+- ✅ Production build tested: Build succeeds, host validation working correctly
+- ✅ SEO metadata injection confirmed: Each route serves unique title, description, and canonical tags
 
-**Technical Architecture:**
-- `server/seoMetadata.ts` - Maps routes to unique metadata
-- Development: `server/viteWithSEO.ts` - Vite plugin injects metadata during dev
-- Production: `server/index.ts` lines 213-234 - Express middleware reads index.html, injects metadata per route, serves transformed HTML
-- Each route has self-referencing canonical tag (e.g., `/pricing` canonical points to `/pricing`, not homepage)
+**Next Steps After Publishing:**
+1. Verify live site loads: `curl -s https://www.samlcheck.com/` should return HTML instantly
+2. Verify SEO metadata: `curl -s https://www.samlcheck.com/pricing | grep canonical` should show `/pricing`
+3. Test API health: `curl -s https://www.samlcheck.com/api/health` should return JSON
+4. Request re-indexing in Google Search Console for all unique pages
+5. Monitor site for 24-48 hours to ensure stability
 
-**After Next Deployment:**
-1. Verify live site: `curl -s https://www.samlcheck.com/pricing | grep canonical` should show `/pricing`
-2. Google Search Console → Pages → Not indexed → Request indexing for all unique pages
-3. Monitor "Coverage" report over 2-4 weeks for re-indexing
-4. HTTP → HTTPS redirects are normal security behavior (ignore those)
+### SEO Metadata System (November 6-13, 2025)
+
+**Context:** Site dropped from Google page 2 after keyword-stuffed titles and hardcoded canonicals were added.
+
+**Solution Implemented:**
+- Server-side metadata injection system in `server/seoMetadata.ts`
+- Development: Vite plugin (`server/viteWithSEO.ts`) injects metadata during dev
+- Production: Express middleware reads index.html, injects route-specific metadata, serves transformed HTML
+- Added `{ index: false }` to express.static to prevent bypassing injection middleware
+- Each route has self-referencing canonical tag (e.g., `/pricing` → `https://www.samlcheck.com/pricing`)
