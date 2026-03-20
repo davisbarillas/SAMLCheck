@@ -89,6 +89,32 @@ The application uses Google Analytics 4 to track user engagement and conversion 
 - **download_pdf_report**: Complete PDF download
 - **initiate_subscription**: Start subscription upgrade (developer/business tier)
 
+## Deployment Configuration
+
+### Production Deployment (samlcheck.com)
+
+The app is configured for Replit Autoscale deployment:
+- **Build command:** `npm run build`
+- **Run command:** `node dist/index.js`
+- **Target:** Autoscale (scales with traffic, cost-effective)
+
+### How to Publish
+
+1. Click **Publish** in Replit (top-right area of the interface)
+2. Wait for the build to complete and the app to go live on a `.replit.app` URL
+3. Navigate to **Deployment Settings > Custom Domains**
+4. Click **Add Domain** and enter `samlcheck.com`
+5. Replit will provide DNS records (typically a CNAME or A record)
+6. Log in to your domain registrar (wherever samlcheck.com is registered)
+7. Add the DNS records provided by Replit
+8. Wait for DNS propagation (up to 48 hours, often much faster)
+
+### Post-Publish Verification
+
+- Check the live site loads: `curl -s https://samlcheck.com/`
+- Check API health: `curl -s https://samlcheck.com/api/health`
+- Verify SEO metadata: `curl -s https://samlcheck.com/pricing | grep canonical`
+
 ## Recent Changes
 
 ### Critical Production Bug Fix (November 14, 2025)
