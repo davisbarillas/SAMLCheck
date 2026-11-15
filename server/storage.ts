@@ -12,7 +12,7 @@ import {
   type Subscription,
   type InsertSubscription,
 } from "@shared/schema";
-import { db } from "./db.js";
+import { db, isDbConfigured } from "./db.js";
 import { eq, and, isNull, sql } from "drizzle-orm";
 import crypto from "crypto";
 
@@ -74,6 +74,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getApiKeyByKey(key: string): Promise<ApiKey | undefined> {
+    // No database configured: real API keys can't exist (demo keys are handled
+    // separately in tierConfig), so treat any real key as not found.
+    if (!isDbConfigured) return undefined;
     // Only return active (non-revoked) keys
     const [apiKey] = await db
       .select()
@@ -136,6 +139,9 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getMonthlyUsageByHash(hashedKey: string, yearMonth: string): Promise<number> {
+    // Without a database we don't meter usage; report zero so the public API
+    // and demo keys remain usable on storage-free deployments.
+    if (!isDbConfigured) return 0;
     const [record] = await db
       .select()
       .from(apiKeyUsage)
@@ -148,9 +154,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async incrementMonthlyUsage(apiKey: string, yearMonth: string): Promise<number> {
+    // Without a database, usage metering is a no-op.
+    if (!isDbConfigured) return 1;
     // SECURITY: Hash the API key before storage
     const keyHash = hashApiKey(apiKey);
-    
+
     // Try to increment existing record
     const [existing] = await db
       .select()
@@ -193,6 +201,7 @@ export class DatabaseStorage implements IStorage {
   // ============ SUBSCRIPTION OPERATIONS ============
 
   async getSubscriptionByUserId(userId: string): Promise<Subscription | undefined> {
+    if (!isDbConfigured) return undefined;
     const [subscription] = await db
       .select()
       .from(subscriptions)

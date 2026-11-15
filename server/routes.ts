@@ -1,5 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
+import crypto from "crypto";
 import multer from "multer";
 import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import validator from "validator";
@@ -37,13 +38,26 @@ function sanitizeForLog(input: string): string {
     .trim();
 }
 
-// SECURITY: Initialize Stripe with secret key
-if (!process.env.STRIPE_SECRET_KEY) {
-  throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
+// Stripe powers the paid PDF report and API subscriptions. It is optional:
+// when STRIPE_SECRET_KEY is unset, those endpoints return 503 and the rest of
+// the app (validation, metadata generation, docs) works normally.
+const stripe = process.env.STRIPE_SECRET_KEY
+  ? new Stripe(process.env.STRIPE_SECRET_KEY, {
+      apiVersion: "2025-10-29.clover",
+    })
+  : null;
+
+// Guard for routes that require Stripe; returns 503 when payments are disabled.
+function requireStripe(res: Response): Stripe | null {
+  if (!stripe) {
+    res.status(503).json({
+      error: "payments_unavailable",
+      message: "Payments are not configured on this deployment.",
+    });
+    return null;
+  }
+  return stripe;
 }
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: "2025-10-29.clover",
-});
 
 // SECURITY: Configure multer to use memory storage only
 // Files are NEVER written to disk
@@ -242,11 +256,15 @@ const earlyAccessLimiter = rateLimit({
 });
 
 // SECURITY: Configure CSRF protection using double-submit cookie pattern
+// Stable-per-process secret for CSRF tokens; prefer SESSION_SECRET when set.
+const CSRF_SECRET =
+  process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
+
 const {
   generateCsrfToken, // Used to create CSRF tokens
   doubleCsrfProtection, // Middleware for validation
 } = doubleCsrf({
-  getSecret: () => process.env.SESSION_SECRET!, // Use session secret
+  getSecret: () => CSRF_SECRET, // Use session secret
   getSessionIdentifier: (req: Request) => (req as any).session?.id || 'anonymous', // Session or fallback
   cookieName: "csrf-token", // Cookie name (can't use __Host- prefix in dev without HTTPS)
   cookieOptions: {
@@ -827,6 +845,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // PAYMENT: Requires valid Stripe payment session ID
   app.post("/api/download-report", csrfProtection, async (req, res) => {
     try {
+      const stripe = requireStripe(res);
+      if (!stripe) return;
+
       const { validationResult, sessionId } = req.body;
 
       if (!validationResult || !validationResult.verdict) {
@@ -944,6 +965,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // SECURITY: Validation result is passed in request, never stored on server
   app.post("/api/create-checkout-session", csrfProtection, async (req, res) => {
     try {
+      const stripe = requireStripe(res);
+      if (!stripe) return;
+
       const validation = createCheckoutSessionSchema.safeParse(req.body);
       
       if (!validation.success) {
@@ -1015,6 +1039,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // SECURITY: Only confirms payment status, doesn't store any data
   app.get("/api/verify-payment/:sessionId", async (req, res) => {
     try {
+      const stripe = requireStripe(res);
+      if (!stripe) return;
+
       const { sessionId } = req.params;
 
       if (!sessionId) {
@@ -1102,6 +1129,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/create-subscription-checkout - Create Stripe Checkout session for subscription
   app.post("/api/create-subscription-checkout", isAuthenticated, csrfProtection, async (req: Request, res: Response) => {
     try {
+      const stripe = requireStripe(res);
+      if (!stripe) return;
+
       if (!req.user) {
         return res.status(401).json({ error: "Unauthorized" });
       }
@@ -1171,6 +1201,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // POST /api/stripe-webhook - Handle Stripe subscription webhooks
   // SECURITY: Webhook signature verification via Stripe
   app.post("/api/stripe-webhook", async (req: Request, res: Response) => {
+    const stripe = requireStripe(res);
+    if (!stripe) return;
+
     const sig = req.headers['stripe-signature'];
     const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 

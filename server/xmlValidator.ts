@@ -1,5 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
-import * as forge from "node-forge";
+import forge from "node-forge";
 import type { ValidationResult, ACSEndpoint, CertificateInfo, CertificateDetail, Finding, ReportPayload, EnhancedFinding } from "@shared/schema";
 import { generateUuidV4, sha256Hash, certFingerprintSha256, parseCertDates, getCertSubject } from "@shared/utils";
 
